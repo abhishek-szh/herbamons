@@ -1,20 +1,19 @@
-﻿export const shop = {
+export const shop = {
   phone: '9974869800',
   email: 'anuragshirvasta489@gmail.com',
-  freeShipping: null,
-  shippingFee: null,
-  prepaidDiscount: null,
+  freeShipping: 299,
+  shippingFee: 49,
   referralsEnabled: true,
   rewardsEnabled: true,
   currency: 'INR'
 };
 
 export const offers = [
-  { title: 'Buy 2, get 10% off', code: 'HERB10', percent: 10, minimum: 2, sample: true },
-  { title: 'Free shipping above ₹[X]', sample: true },
-  { title: 'Extra discount on prepaid orders', sample: true }
+  { title: 'Get 10% off orders with 2 or more items', code: 'HERB10', percent: 10, minimum: 2 },
+  { title: 'Free shipping above ₹' + shop.freeShipping },
+  { title: 'Save with soap bundles from ₹179' }
 ];
-export const welcomeOffer = { title: 'First-order offer', code: 'WELCOME10', percent: 10, minimum: 1, firstOrder: true, sample: true };
+export const welcomeOffer = { title: '10% off your first order', code: 'WELCOME10', percent: 10, minimum: 1, firstOrder: true };
 
 export const banners = [
   { image: 'gift-box-with-soap', label: 'HANDMADE HERBAL SKINCARE', title: 'Pure by Nature,\nMade with Care', text: 'Small-batch herbal soaps made with botanicals and a little extra care. Find your everyday skin ritual.', action: 'Explore the shop', link: '?page=shop' },
@@ -37,14 +36,14 @@ export const concerns = [
   { name: 'Psoriasis-prone Skin', label: 'Psoriasis-prone Skin', tip: 'Consider your skin’s needs', icon: 'leaf' }
 ];
 
-const details = { price: null, mrp: null, weight: null, fullIngredients: null, rating: null, reviewCount: 0 };
+const details = { price: 99, mrp: null, weight: null, fullIngredients: null, rating: null, reviewCount: 0 };
 const soap = { category: 'Soaps', skinTypes: ['All skin types'], gallery: ['medicated-soap-box', 'gift-box-with-soap'] };
 export const products = [
   { ...details, ...soap, id: 'medicated', name: 'Medicated Herbal Soap', range: 'Electro Homeopathy', badge: 'Bestseller', benefit: 'A gentle herbal bar with neem, aloe vera and turmeric.', ingredients: ingredients.map(item => item.name), concerns: concerns.map(item => item.label) },
   { ...details, ...soap, id: 'handmade', name: 'Handmade Organic Soap', range: 'Natural Care', gallery: ['soap-pack', 'gift-box-with-soap'], badge: 'New', benefit: 'Handmade soap for an everyday cleansing ritual.', ingredients: [], concerns: [] },
-  { ...details, ...soap, id: 'duo', name: 'Herbal Soap Duo', category: 'Combos & Gift Sets', range: 'Electro Homeopathy', badge: '', benefit: 'Two herbal cleansing bars for your daily routine.', ingredients: ingredients.map(item => item.name), concerns: [], pack: 2 },
-  { ...details, ...soap, id: 'trio', name: 'Herbal Soap Trio', category: 'Combos & Gift Sets', range: 'Electro Homeopathy', badge: '', benefit: 'Three herbal cleansing bars in one set.', ingredients: ingredients.map(item => item.name), concerns: [], pack: 3 },
-  { ...details, ...soap, id: 'gift', name: 'Herbal Care Gift Box', category: 'Combos & Gift Sets', range: 'Natural Care', gallery: ['gift-box-with-soap', 'soap-pack'], badge: '', benefit: 'A herbal soap gift box for a thoughtful everyday gift.', ingredients: [], concerns: [] }
+  { ...details, ...soap, id: 'duo', price: 179, gallery: ['soap-duo'], illustrated: true, name: 'Herbal Soap Duo', category: 'Combos & Gift Sets', range: 'Electro Homeopathy', badge: '', benefit: 'Two herbal cleansing bars for your daily routine.', ingredients: ingredients.map(item => item.name), concerns: [], pack: 2 },
+  { ...details, ...soap, id: 'trio', price: 249, gallery: ['soap-trio'], illustrated: true, name: 'Herbal Soap Trio', category: 'Combos & Gift Sets', range: 'Electro Homeopathy', badge: '', benefit: 'Three herbal cleansing bars in one set.', ingredients: ingredients.map(item => item.name), concerns: [], pack: 3 },
+  { ...details, ...soap, id: 'gift', price: 349, name: 'Herbal Care Gift Box', category: 'Combos & Gift Sets', range: 'Natural Care', gallery: ['gift-box-with-soap', 'soap-pack'], badge: '', benefit: 'A herbal soap gift box for a thoughtful everyday gift.', ingredients: [], concerns: [] }
 ];
 
 export const sampleReviews = [

@@ -1,4 +1,4 @@
-﻿import { shop, offers, welcomeOffer, banners, ingredients, concerns, products, sampleReviews, guides } from './data.js';
+import { shop, offers, welcomeOffer, banners, ingredients, concerns, products, sampleReviews, guides } from './data.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#main');
@@ -38,10 +38,11 @@ const paths = {
 };
 const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[name] + '"/></svg>';
 const round = name => '<span class="round">' + icon(name) + '</span>';
+const largeImageSize = name => ['soap-duo', 'soap-trio'].includes(name) ? 1536 : 1920;
 const img = (name, alt, eager = false, sizes = '(max-width: 760px) 100vw, 50vw') => {
   const base = 'web/herbamons-' + name;
-  const widths = name === 'soap-pack' ? [720, 1440] : [960, 1920];
-  return '<img src="' + base + '-960.webp" srcset="' + base + '-960.webp ' + widths[0] + 'w, ' + base + '-1920.webp ' + widths[1] + 'w" sizes="' + sizes + '" alt="' + escape(alt) + '" ' + (eager ? 'fetchpriority="high"' : 'loading="lazy"') + ' decoding="async">';
+  const widths = name === 'soap-pack' ? [720, 1440] : [960, largeImageSize(name)];
+  return '<img src="' + base + '-960.webp" srcset="' + base + '-960.webp ' + widths[0] + 'w, ' + base + '-' + largeImageSize(name) + '.webp ' + widths[1] + 'w" sizes="' + sizes + '" alt="' + escape(alt) + '" ' + (eager ? 'fetchpriority="high"' : 'loading="lazy"') + ' decoding="async">';
 };
 const link = (label, target, params, cls = '') => '<a class="' + cls + '" href="' + escape(url(target, params)) + '">' + escape(label) + '</a>';
 const button = (label, action, attrs = '', cls = 'btn') => '<button type="button" class="' + cls + '" data-action="' + action + '" ' + attrs + '>' + label + '</button>';
@@ -66,16 +67,15 @@ const showToast = message => {
   toastTimer = setTimeout(() => $('#toast').textContent = '', 3200);
 };
 const discount = product => product.price != null && product.mrp > product.price ? Math.round(100 * (1 - product.price / product.mrp)) : 0;
-const priceBlock = product => '<div class="price">' + price(product.price) + (product.mrp == null ? '<del>[₹MRP]</del>' : product.mrp > product.price ? '<del>' + price(product.mrp) + '</del>' : '') + (discount(product) ? '<span class="sale discount">' + discount(product) + '% off</span>' : '') + '</div>';
+const priceBlock = product => '<div class="price">' + price(product.price) + (product.mrp > product.price ? '<del>' + price(product.mrp) + '</del>' : '') + (discount(product) ? '<span class="sale discount">' + discount(product) + '% off</span>' : '') + '</div>';
 const rating = product => product.rating == null ? '<span class="rating">No customer ratings yet</span>' : '<span class="rating"><span class="stars" aria-hidden="true">★</span> ' + escape(product.rating) + ' · ' + escape(product.reviewCount) + ' reviews</span>';
 const productImage = (product, secondary = false) => {
-  if (product.pack && !secondary) return '<div class="placeholder">Photo placeholder · ' + product.pack + '-pack</div>';
   return img(product.gallery[secondary ? 1 : 0], secondary ? '' : product.name, false, '(max-width: 760px) 50vw, 25vw');
 };
 const productCard = product => '<article class="card">' +
   (product.badge || discount(product) ? '<span class="badge' + (discount(product) ? ' sale' : '') + '">' + (discount(product) ? discount(product) + '% off' : escape(product.badge)) + '</span>' : '') +
   button(icon('heart'), 'wish', 'data-id="' + product.id + '" aria-label="Save ' + escape(product.name) + ' to wishlist" aria-pressed="' + wishlist.includes(product.id) + '"', 'icon-btn heart') +
-  '<a class="card-photo" aria-label="View ' + escape(product.name) + '" href="' + escape(url('product', { id: product.id })) + '">' + productImage(product) + (product.pack ? '' : productImage(product, true)) + '</a><div class="card-body"><span class="eyebrow">' + escape(product.range) + '</span><h3>' + link(product.name, 'product', { id: product.id }) + '</h3><p>' + escape(product.benefit) + '</p>' + rating(product) + '<small>' + (product.weight == null ? '[WEIGHT g]' : product.weight + ' g') + '</small>' + priceBlock(product) + '</div><div class="card-buy" data-buy>' + stepper() + button('Add to Cart', 'add', 'data-id="' + product.id + '"') + '</div></article>';
+  '<a class="card-photo" aria-label="View ' + escape(product.name) + '" href="' + escape(url('product', { id: product.id })) + '">' + productImage(product) + (product.gallery[1] ? productImage(product, true) : '') + '</a><div class="card-body"><span class="eyebrow">' + escape(product.range) + '</span><h3>' + link(product.name, 'product', { id: product.id }) + '</h3><p>' + escape(product.benefit) + '</p>' + rating(product) + '<small>' + (product.weight == null ? '[WEIGHT g]' : product.weight + ' g') + '</small>' + priceBlock(product) + '</div><div class="card-buy" data-buy>' + stepper() + button('Add to Cart', 'add', 'data-id="' + product.id + '"') + '</div></article>';
 const navLinks = [
   ['Shop All', 'shop'], ['Combos & Gift Sets', 'shop', { category: 'Combos & Gift Sets' }],
   ['Electro Homeopathy', 'electro'], ['Our Story', 'story'], ['Blog', 'blog']
@@ -123,7 +123,7 @@ function rail(title, items, id, subtitle = '') {
 const ingredientTiles = items => '<div class="tiles">' + items.map(item => '<article class="tile">' + round(item.icon) + '<h3>' + link(item.name, 'shop', { ingredient: item.name }) + '</h3><em>' + escape(item.botanical) + '</em><p>' + escape(item.note) + '</p></article>').join('') + '</div>';
 const guideTiles = () => '<div class="tiles">' + guides.map(item => '<article class="tile">' + round(item.icon) + '<h3>' + link(item.title, 'blog', { id: item.id }) + '</h3><p>' + item.excerpt + '</p></article>').join('') + '</div>';
 const reviewsCards = reviews => reviews.map(item => '<article class="tile"><div class="placeholder">Review photo placeholder</div><span class="stars" aria-label="' + item.stars + ' out of 5 stars">' + '★'.repeat(item.stars) + '☆'.repeat(5 - item.stars) + '</span><p>“' + escape(item.text) + '”</p><small>' + escape(item.author) + '</small></article>');
-const newsletter = '<section class="section newsletter" id="newsletter"><div class="wrap"><span class="eyebrow">LETTERS FROM OUR WORKSHOP</span><h2>A little natural care in your inbox</h2><p>Get updates and a first-order coupon.</p><form data-form="newsletter"><label><span>Email address</span><input name="email" type="email" placeholder="you@example.com" autocomplete="email" required></label><button class="btn">Sign up</button></form><p class="form-result" role="status"></p></div></section>';
+const newsletter = '<section class="section newsletter" id="newsletter"><div class="wrap"><span class="eyebrow">LETTERS FROM OUR WORKSHOP</span><h2>A little natural care in your inbox</h2><p>Get updates and 10% off your first order.</p><form data-form="newsletter"><label><span>Email address</span><input name="email" type="email" placeholder="you@example.com" autocomplete="email" required></label><button class="btn">Sign up</button></form><p class="form-result" role="status"></p></div></section>';
 function renderHero(index) {
   bannerIndex = (index + banners.length) % banners.length;
   const banner = banners[bannerIndex];
@@ -141,7 +141,7 @@ function home() {
     ...ingredients.slice(0, 3).map(item => [item.name, item.icon, { ingredient: item.name }]),
     ['Gift Box', 'gift', { category: 'Combos & Gift Sets' }]
   ];
-  const trust = [['Natural Ingredients', 'leaf'], ['Gentle on Skin', 'drop'], ['Eco Friendly', 'sprout'], ['Hand Crafted', 'flower'], ['Free Shipping Offer', 'truck'], ['COD Option', 'bag'], ['Returns Information', 'check']];
+  const trust = [['Natural Ingredients', 'leaf'], ['Gentle on Skin', 'drop'], ['Eco Friendly', 'sprout'], ['Hand Crafted', 'flower'], ['Free Shipping Above ?' + shop.freeShipping, 'truck'], ['COD Option', 'bag'], ['Returns Information', 'check']];
   const process = [['Choose the ingredients', 'Botanicals selected for everyday care.', 'leaf'], ['Pour by hand', 'Small batches are poured and shaped by hand.', 'drop'], ['Let the bars cure', 'The bars rest before they are ready to pack.', 'sun'], ['Pack with care', 'Each batch is packed for its next home.', 'gift']];
   main.innerHTML = '<section class="hero" aria-label="Featured collections"><div class="hero-copy" id="hero-copy"></div><div class="hero-media" id="hero-media"></div><div class="hero-controls">' +
     button('‹', 'slide-prev', 'aria-label="Previous slide"') + banners.map((_, index) => button('<span class="dot"></span>', 'slide', 'data-index="' + index + '" aria-label="Show slide ' + (index + 1) + '"', '')).join('') +
@@ -215,7 +215,7 @@ function faq() {
   return '<details><summary>How often can I use the soap?</summary><div>Use it as part of your daily cleansing routine if it suits your skin. Stop use if irritation occurs.</div></details><details><summary>How should I store the bar?</summary><div>Keep it dry between uses on a well-drained soap dish.</div></details><details><summary>How can I ask about an ingredient?</summary><div>' + link('Contact us', 'contact') + ' for the latest ingredient information.</div></details>';
 }
 function gallery(product) {
-  $('#gallery-main').innerHTML = product.pack && galleryIndex === 0 ? '<div class="placeholder">Photo placeholder · ' + product.pack + '-pack</div>' : img(product.gallery[galleryIndex], product.name + ' · view ' + (galleryIndex + 1), true);
+  $('#gallery-main').innerHTML = img(product.gallery[galleryIndex], product.name + ' · view ' + (galleryIndex + 1), true);
   document.querySelectorAll('[data-action="gallery"]').forEach((control, i) => control.setAttribute('aria-pressed', i === galleryIndex));
 }
 function productPage(product) {
@@ -224,8 +224,8 @@ function productPage(product) {
   document.querySelector('meta[property="og:title"]').content = document.title;
   document.querySelector('meta[property="og:description"]').content = product.benefit;
   document.querySelector('meta[property="og:type"]').content = 'product';
-  document.querySelector('meta[property="og:image"]').content = new URL('web/herbamons-' + product.gallery[0] + '-1920.webp', location.href).href;
-  const schema = { '@context': 'https://schema.org', '@type': 'Product', name: product.name, description: product.benefit, image: new URL('web/herbamons-' + product.gallery[0] + '-1920.webp', location.href).href, sku: product.id, brand: { '@type': 'Brand', name: 'Herbamons' } };
+  document.querySelector('meta[property="og:image"]').content = new URL('web/herbamons-' + product.gallery[0] + '-' + largeImageSize(product.gallery[0]) + '.webp', location.href).href;
+  const schema = { '@context': 'https://schema.org', '@type': 'Product', name: product.name, description: product.benefit, image: new URL('web/herbamons-' + product.gallery[0] + '-' + largeImageSize(product.gallery[0]) + '.webp', location.href).href, sku: product.id, brand: { '@type': 'Brand', name: 'Herbamons' } };
   if (product.price != null) schema.offers = { '@type': 'Offer', price: product.price, priceCurrency: shop.currency, url: location.href };
   if (product.rating != null && product.reviewCount > 0) schema.aggregateRating = { '@type': 'AggregateRating', ratingValue: product.rating, reviewCount: product.reviewCount };
   const metadata = document.createElement('script');
@@ -248,8 +248,8 @@ function productPage(product) {
   const packOptions = [[product.id === 'handmade' ? 'handmade' : 'medicated', '1 pack'], ['duo', '2 pack'], ['trio', '3 pack'], ['gift', 'Gift Box']];
   const identifier = 'data-id="' + product.id + '"';
   main.innerHTML = '<section class="wrap section"><div class="crumb"><a href="./">Home</a> / ' + link('Shop', 'shop') + ' / ' + escape(product.name) + '</div><div class="product-layout"><div><button type="button" class="gallery-main" id="gallery-main" data-action="zoom" aria-label="Zoom product photo"></button><div class="thumbs">' +
-    product.gallery.map((image, i) => button(i === 0 && product.pack ? '<small>Photo pending</small>' : img(image, 'Product view ' + (i + 1), false, '64px'), 'gallery', 'data-index="' + i + '" aria-label="Show product view ' + (i + 1) + '"', '')).join('') +
-    '</div></div><div class="product-info"><span class="eyebrow">' + escape(product.range) + '</span><h1>' + escape(product.name) + '</h1>' + rating(product) + '<p>' + escape(product.benefit) + '</p>' +
+    product.gallery.map((image, i) => button(img(image, 'Product view ' + (i + 1), false, '64px'), 'gallery', 'data-index="' + i + '" aria-label="Show product view ' + (i + 1) + '"', '')).join('') +
+    '</div>' + (product.illustrated ? '<small>AI-generated product illustration</small>' : '') + '</div><div class="product-info"><span class="eyebrow">' + escape(product.range) + '</span><h1>' + escape(product.name) + '</h1>' + rating(product) + '<p>' + escape(product.benefit) + '</p>' +
     priceBlock(product) + '<small>Inclusive of all taxes · ' + (product.weight == null ? '[WEIGHT g]' : product.weight + ' g') + '</small>' +
     '<div><strong>Choose a pack</strong><div class="pack">' + packOptions.map(([id, label]) => link(label, 'product', { id }, 'btn alt' + (id === product.id ? ' selected' : ''))).join('') + '</div></div>' +
     '<div class="product-actions" data-buy>' + stepper() + button('Add to Cart', 'add', identifier) + button('Buy Now', 'buy', identifier, 'btn alt') + button(icon('heart'), 'wish', identifier + ' aria-label="Save to wishlist" aria-pressed="' + wishlist.includes(product.id) + '"', 'icon-btn product-wish') + '</div>' +
@@ -288,7 +288,8 @@ function totals() {
   const subtotal = entries.some(({ product }) => product.price == null) ? null : entries.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
   const applied = [...offers, welcomeOffer].find(offer => offer.code && offer.code === coupon && totalQuantity() >= offer.minimum && (!offer.firstOrder || !read('order-ids', []).length));
   const savings = subtotal == null ? null : applied ? Math.round(subtotal * applied.percent) / 100 : 0;
-  const shipping = subtotal != null && shop.freeShipping != null && subtotal - savings >= shop.freeShipping ? 0 : shop.shippingFee;
+  const qualifyingSpend = subtotal == null ? null : Math.round((subtotal - savings) * 100);
+  const shipping = qualifyingSpend != null && qualifyingSpend > shop.freeShipping * 100 ? 0 : shop.shippingFee;
   return { subtotal, savings, shipping, total: subtotal == null || shipping == null ? null : subtotal - savings + shipping, applied };
 }
 function summary() {
@@ -309,10 +310,10 @@ function openDialog(title, html, drawer = false, preserve = false) {
 function renderCart(preserve = false) {
   const entries = cartEntries();
   const { subtotal, savings } = totals();
-  const remaining = shop.freeShipping == null || subtotal == null ? null : Math.max(0, shop.freeShipping - (subtotal - savings));
+  const remaining = subtotal == null ? null : Math.max(0, shop.freeShipping * 100 + 1 - Math.round((subtotal - savings) * 100)) / 100;
   const upsell = products.find(item => !cart[item.id]);
   const rows = entries.map(({ product, quantity }) => '<div class="cart-row">' + img(product.gallery[0], product.name, false, '62px') + '<div><strong>' + link(product.name, 'product', { id: product.id }) + '</strong><br>' + stepper(quantity, product.id) + '</div><div><strong>' + price(product.price == null ? null : product.price * quantity) + '</strong><br>' + button('Remove', 'remove', 'data-id="' + product.id + '"', '') + '</div></div>').join('');
-  const progress = '<div class="notice">' + (remaining == null ? 'Free-shipping threshold · ₹[X]' : remaining ? 'Add ' + price(remaining) + ' more for free delivery.' : 'Your cart qualifies for free delivery.') + '<progress aria-label="Free shipping progress" max="' + (shop.freeShipping || 1) + '" value="' + (remaining == null ? 0 : shop.freeShipping - remaining) + '"></progress></div>';
+  const progress = '<div class="notice">' + (remaining == null ? 'Free shipping above ' + price(shop.freeShipping) : remaining ? 'Add ' + price(remaining) + ' more for free delivery.' : 'Your cart qualifies for free delivery.') + '<progress aria-label="Free shipping progress" max="' + (shop.freeShipping + .01) + '" value="' + (remaining == null ? 0 : shop.freeShipping + .01 - remaining) + '"></progress></div>';
   openDialog('Your Cart', entries.length ? '<div class="stack">' + progress + '<div>' + rows + '</div><form data-form="coupon" class="inline-form"><label>Coupon code<input name="code" value="' + escape(coupon) + '" required></label><button class="btn alt">Apply</button></form><p class="form-result" role="status"></p>' +
     (upsell ? '<div class="notice"><strong>Complete your routine</strong><div class="offer-line">' + link(upsell.name, 'product', { id: upsell.id }) + button('Add', 'add', 'data-id="' + upsell.id + '"', 'btn alt') + '</div></div>' : '') +
     summary() + link('Continue to Checkout', 'checkout', {}, 'btn') + '</div>' : '<p>Your cart is empty.</p><p>' + link('Explore the shop', 'shop', {}, 'btn') + '</p>', true, preserve);
@@ -340,7 +341,7 @@ function checkout() {
       (addresses.length ? '<label>Use a saved address<select data-address>' + options([['', 'Enter a different address'], ...addresses.map((address, i) => [String(i), address.street + ', ' + address.city])]) + '</select></label>' : '') +
       addressFields() + '<label><span><input type="checkbox" name="remember"> Save this address in this browser</span></label><h2>Payment</h2>' +
       '<label><span><input type="radio" name="payment" value="cod" checked> Cash on Delivery demo</span></label><label><span><input type="radio" name="payment" value="razorpay" disabled> Razorpay · UPI, cards, net banking and wallets</span></label>' +
-      '<p class="notice">Prepaid discount · ' + (shop.prepaidDiscount == null ? '₹[X]' : price(shop.prepaidDiscount)) + '. Live payments and delivery are pending setup.</p><button class="btn">Place demo order</button></form><p class="form-result" role="status"></p>') +
+      '<p class="notice">Live payments and delivery are pending setup.</p><button class="btn">Place demo order</button></form><p class="form-result" role="status"></p>') +
     '</div><aside class="order-box stack"><h3>Order Summary</h3>' + cartEntries().map(({ product, quantity }) => '<div class="summary-line"><span>' + escape(product.name) + '</span><span>× ' + quantity + '</span></div>').join('') + summary() + '</aside></section>';
 }
 function account() {
@@ -373,10 +374,10 @@ const contentPages = {
   ingredients: ['Ingredients Glossary', 'Meet the botanicals in our soaps', ingredientTiles(ingredients)],
   faq: ['Frequently Asked Questions', '', '<div class="accordions">' + faq() + '</div>'],
   privacy: ['Privacy', 'Draft policy · Pending store launch', '<p>The demo saves cart, wishlist, demo orders, addresses and form submissions in your browser. Clear this site’s browser storage to remove them. Checkout verification stays in your current browser session.</p>'],
-  terms: ['Terms & Conditions', 'Draft policy · Pending store launch', '<p>Product prices, sizes and offers are placeholders during the preview. Demo orders are for testing checkout.</p>'],
-  shipping: ['Shipping', 'Draft policy · Pending store launch', '<p>Shipping rates, delivery dates and pincode coverage are pending. Use the product page to preview the pincode checker.</p>'],
+  terms: ['Terms & Conditions', 'Draft policy · Pending store launch', '<p>Product sizes and full ingredient lists are being finalised. Demo orders are for testing checkout.</p>'],
+  shipping: ['Shipping', 'Draft policy · Pending store launch', '<p>Shipping is ' + price(shop.shippingFee) + ' on orders up to ' + price(shop.freeShipping) + ' and free above that after discounts. Use the product page to preview the pincode checker.</p>'],
   returns: ['Return & Refund', 'Draft policy · Pending store launch', '<p>The returns window, eligibility and refund process will be confirmed before live orders open.</p>' + link('Contact Us', 'contact')],
-  offers: ['Offers', 'Preview coupons and promotions', offerLines()],
+  offers: ['Offers', 'Coupons and bundle savings', offerLines()],
   contact: ['Contact Us', 'Get in touch with Anurag Shrivastava', '<div class="stack"><a href="tel:+91' + shop.phone + '">+91 ' + shop.phone + '</a><a href="mailto:' + shop.email + '">' + shop.email + '</a><a href="https://wa.me/91' + shop.phone + '">Chat on WhatsApp</a></div><form class="form-grid" data-form="contact">' + field('Name', 'name', 'autocomplete="name"') + field('Email', 'email', 'type="email" autocomplete="email"') + '<label>Message<textarea name="message" rows="4" required></textarea></label><button class="btn">Save demo message</button></form><p class="form-result" role="status"></p>'],
   track: ['Track Order', 'Look up a demo order made in this browser', '<form class="form-grid" data-form="track"><label>Order number<input name="id" required value="' + escape(query.get('id') || '') + '"></label>' + field('Mobile number', 'phone', 'inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10"') + '<button class="btn">Track order</button></form><p class="form-result" role="status"></p>']
 };
@@ -437,7 +438,7 @@ document.addEventListener('click', async event => {
     items.scrollBy({ left: Number(change) * (items.firstElementChild.offsetWidth + 16), behavior: reduceMotion ? 'auto' : 'smooth' });
   }
   if (action === 'gallery') { galleryIndex = Number(index); gallery(currentProduct); }
-  if (action === 'zoom' && !(currentProduct.pack && galleryIndex === 0)) openDialog('Product Photo', '<div class="zoom">' + img(currentProduct.gallery[galleryIndex], currentProduct.name, true, '90vw').replace('<img ', '<img class="zoom-image" ') + '</div>');
+  if (action === 'zoom') openDialog('Product Photo', '<div class="zoom">' + img(currentProduct.gallery[galleryIndex], currentProduct.name, true, '90vw').replace('<img ', '<img class="zoom-image" ') + '</div>');
   if (action === 'cart') renderCart();
   if (action === 'close') dialog.close();
   if (action === 'menu') openDialog('Menu', '<nav class="stack">' + navLinks.map(([label, targetPage, params]) => link(label, targetPage, params)).join('') + '<details><summary>Shop by Concern</summary><div class="stack">' + menuLinks('concern') + '</div></details><details><summary>Shop by Ingredient</summary><div class="stack">' + menuLinks('ingredient') + '</div></details>' + link('Wishlist', 'wishlist') + link('Contact Us', 'contact') + '</nav>', true);
@@ -518,7 +519,7 @@ document.addEventListener('submit', event => {
   if (action === 'newsletter') {
     const email = data.email.trim().toLowerCase();
     save('newsletter', [...new Set([...read('newsletter', []), email])]);
-    result(form, 'Demo signup saved. First-order sample coupon · ' + welcomeOffer.code);
+    result(form, 'Demo signup saved. First-order coupon · ' + welcomeOffer.code);
     form.reset();
   }
   if (action === 'contact') {
