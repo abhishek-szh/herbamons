@@ -141,7 +141,7 @@ function home() {
     ...ingredients.slice(0, 3).map(item => [item.name, item.icon, { ingredient: item.name }]),
     ['Gift Box', 'gift', { category: 'Combos & Gift Sets' }]
   ];
-  const trust = [['Natural Ingredients', 'leaf'], ['Gentle on Skin', 'drop'], ['Eco Friendly', 'sprout'], ['Hand Crafted', 'flower'], ['Free Shipping Above ?' + shop.freeShipping, 'truck'], ['COD Option', 'bag'], ['Returns Information', 'check']];
+  const trust = [['Natural Ingredients', 'leaf'], ['Gentle on Skin', 'drop'], ['Eco Friendly', 'sprout'], ['Hand Crafted', 'flower'], ['Free Shipping Above ' + price(shop.freeShipping), 'truck'], ['COD Option', 'bag'], ['Returns Information', 'check']];
   const process = [['Choose the ingredients', 'Botanicals selected for everyday care.', 'leaf'], ['Pour by hand', 'Small batches are poured and shaped by hand.', 'drop'], ['Let the bars cure', 'The bars rest before they are ready to pack.', 'sun'], ['Pack with care', 'Each batch is packed for its next home.', 'gift']];
   main.innerHTML = '<section class="hero" aria-label="Featured collections"><div class="hero-copy" id="hero-copy"></div><div class="hero-media" id="hero-media"></div><div class="hero-controls">' +
     button('‹', 'slide-prev', 'aria-label="Previous slide"') + banners.map((_, index) => button('<span class="dot"></span>', 'slide', 'data-index="' + index + '" aria-label="Show slide ' + (index + 1) + '"', '')).join('') +
