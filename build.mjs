@@ -1,9 +1,9 @@
-﻿import { mkdir, copyFile, cp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, copyFile, cp, readFile, writeFile } from 'node:fs/promises';
 import { products, guides } from './data.js';
 
 const origin = process.argv[2];
 await mkdir('dist', { recursive: true });
-for (const file of ['index.html', 'style.css', 'app.js', 'data.js']) await copyFile(file, 'dist/' + file);
+for (const file of ['index.html', 'style.css', 'app.js', 'data.js', 'razorpay.js']) await copyFile(file, 'dist/' + file);
 for (const directory of ['logo', 'web']) await cp(directory, 'dist/' + directory, { recursive: true });
 if (origin) {
   const paths = ['', '?page=shop', '?page=story', '?page=electro', '?page=ingredients', '?page=blog', '?page=faq', '?page=contact', '?page=offers', '?page=privacy', '?page=terms', '?page=shipping', '?page=returns',

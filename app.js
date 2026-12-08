@@ -1,4 +1,5 @@
 import { shop, offers, welcomeOffer, banners, ingredients, concerns, products, sampleReviews, guides } from './data.js';
+import { enableRazorpay, payWithRazorpay } from './razorpay.js';
 
 const $ = selector => document.querySelector(selector);
 const main = $('#main');
@@ -340,9 +341,11 @@ function checkout() {
       '<p>Demo mobile verified · ' + escape(accountPhone()) + '</p><form class="form-grid" data-form="order"><h2>Delivery address</h2>' +
       (addresses.length ? '<label>Use a saved address<select data-address>' + options([['', 'Enter a different address'], ...addresses.map((address, i) => [String(i), address.street + ', ' + address.city])]) + '</select></label>' : '') +
       addressFields() + '<label><span><input type="checkbox" name="remember"> Save this address in this browser</span></label><h2>Payment</h2>' +
-      '<label><span><input type="radio" name="payment" value="cod" checked> Cash on Delivery demo</span></label><label><span><input type="radio" name="payment" value="razorpay" disabled> Razorpay · UPI, cards, net banking and wallets</span></label>' +
-      '<p class="notice">Live payments and delivery are pending setup.</p><button class="btn">Place demo order</button></form><p class="form-result" role="status"></p>') +
+      '<label><span><input type="radio" name="payment" value="cod" checked> Cash on Delivery demo</span></label><label><span><input type="radio" name="payment" value="razorpay" disabled> Razorpay test payment</span></label>' +
+      '<p class="notice">Razorpay test mode uses test payment details. Demo orders are saved in this browser.</p><button class="btn">Continue</button></form><p class="form-result" role="status"></p>') +
     '</div><aside class="order-box stack"><h3>Order Summary</h3>' + cartEntries().map(({ product, quantity }) => '<div class="summary-line"><span>' + escape(product.name) + '</span><span>× ' + quantity + '</span></div>').join('') + summary() + '</aside></section>';
+  const razorpay = main.querySelector('input[value="razorpay"]');
+  if (razorpay) enableRazorpay(razorpay);
 }
 function account() {
   const tab = query.get('tab') || 'orders';
@@ -510,7 +513,7 @@ document.addEventListener('change', event => {
     for (const [key, value] of Object.entries(address)) form.elements[key].value = value;
   }
 });
-document.addEventListener('submit', event => {
+document.addEventListener('submit', async event => {
   const form = event.target;
   const action = form.dataset.form;
   if (!action) return;
@@ -558,11 +561,28 @@ document.addEventListener('submit', event => {
   if (action === 'address') { addAddress(addressData(data)); account(); showToast('Address saved'); }
   if (action === 'order') {
     if (!accountPhone() || !cartEntries().length) return;
+    const submit = form.querySelector('button[type="submit"], button:not([type])');
+    if (submit.disabled) return;
+    const snapshot = totals();
+    const items = cartEntries().map(({ product, quantity }) => ({ sku: product.id, name: product.name, unitPrice: product.price, quantity }));
+    let payment = { method: 'cod', status: 'demo' };
+    if (data.payment === 'razorpay') {
+      submit.disabled = true;
+      result(form, 'Opening Razorpay test checkout...');
+      try {
+        const verified = await payWithRazorpay(items.map(({ sku, quantity }) => ({ sku, quantity })), snapshot.applied?.code || '', snapshot.total);
+        payment = { method: 'razorpay', status: 'test-verified', ...verified };
+      } catch (error) {
+        result(form, error.message);
+        return;
+      } finally {
+        submit.disabled = false;
+      }
+    }
     const address = addressData(data);
     const order = {
       id: 'HM-' + crypto.randomUUID().slice(0, 8).toUpperCase(), placedAt: new Date().toISOString(),
-      address, items: cartEntries().map(({ product, quantity }) => ({ sku: product.id, name: product.name, unitPrice: product.price, quantity })),
-      payment: { method: 'cod', status: 'demo' }, totals: totals(), status: 'Demo order received'
+      address, items, payment, totals: snapshot, status: payment.method === 'razorpay' ? 'Razorpay test payment verified' : 'Demo order received'
     };
     if (data.remember) addAddress(address);
     savePersonal('orders', [order, ...personal('orders')]);
