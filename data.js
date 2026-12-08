@@ -1,16 +1,18 @@
 export const shop = {
   phone: '9974869800',
   email: 'anuragshirvasta489@gmail.com',
-  freeShipping: 299,
+  freeShipping: 198,
   shippingFee: 49,
   referralsEnabled: true,
   rewardsEnabled: true,
   currency: 'INR'
 };
 
+export const shippingFeePaise = subtotalPaise => subtotalPaise >= shop.freeShipping * 100 ? 0 : shop.shippingFee * 100;
+
 export const offers = [
   { title: 'Get 10% off orders with 2 or more items', code: 'HERB10', percent: 10, minimum: 2 },
-  { title: 'Free shipping above ₹' + shop.freeShipping },
+  { title: 'Free shipping from ₹' + shop.freeShipping },
   { title: 'Save with soap bundles from ₹179' }
 ];
 export const welcomeOffer = { title: '10% off your first order', code: 'WELCOME10', percent: 10, minimum: 1, firstOrder: true };

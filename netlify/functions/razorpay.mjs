@@ -1,5 +1,5 @@
-﻿import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { offers, products, shop, welcomeOffer } from '../../data.js';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { offers, products, shippingFeePaise, welcomeOffer } from '../../data.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const credentials = () => {
@@ -24,7 +24,7 @@ export function amountFor(items, coupon) {
   const offer = [...offers, welcomeOffer].find(offer => offer.code && offer.code === coupon && quantity >= offer.minimum);
   if (coupon && !offer) return null;
   const discounted = subtotal - Math.round(subtotal * (offer?.percent ?? 0) / 100);
-  return discounted + (discounted > shop.freeShipping * 100 ? 0 : shop.shippingFee * 100);
+  return discounted + shippingFeePaise(subtotal);
 }
 
 export default async function handler(request) {

@@ -1,4 +1,4 @@
-import { shop, offers, welcomeOffer, banners, ingredients, concerns, products, sampleReviews, guides } from './data.js';
+import { shop, shippingFeePaise, offers, welcomeOffer, banners, ingredients, concerns, products, sampleReviews, guides } from './data.js';
 import { enableRazorpay, payWithRazorpay } from './razorpay.js';
 
 const $ = selector => document.querySelector(selector);
@@ -142,7 +142,7 @@ function home() {
     ...ingredients.slice(0, 3).map(item => [item.name, item.icon, { ingredient: item.name }]),
     ['Gift Box', 'gift', { category: 'Combos & Gift Sets' }]
   ];
-  const trust = [['Natural Ingredients', 'leaf'], ['Gentle on Skin', 'drop'], ['Eco Friendly', 'sprout'], ['Hand Crafted', 'flower'], ['Free Shipping Above ' + price(shop.freeShipping), 'truck'], ['COD Option', 'bag'], ['Returns Information', 'check']];
+  const trust = [['Natural Ingredients', 'leaf'], ['Gentle on Skin', 'drop'], ['Eco Friendly', 'sprout'], ['Hand Crafted', 'flower'], ['Free Shipping From ' + price(shop.freeShipping), 'truck'], ['COD Option', 'bag'], ['Returns Information', 'check']];
   const process = [['Choose the ingredients', 'Botanicals selected for everyday care.', 'leaf'], ['Pour by hand', 'Small batches are poured and shaped by hand.', 'drop'], ['Let the bars cure', 'The bars rest before they are ready to pack.', 'sun'], ['Pack with care', 'Each batch is packed for its next home.', 'gift']];
   main.innerHTML = '<section class="hero" aria-label="Featured collections"><div class="hero-copy" id="hero-copy"></div><div class="hero-media" id="hero-media"></div><div class="hero-controls">' +
     button('‹', 'slide-prev', 'aria-label="Previous slide"') + banners.map((_, index) => button('<span class="dot"></span>', 'slide', 'data-index="' + index + '" aria-label="Show slide ' + (index + 1) + '"', '')).join('') +
@@ -289,8 +289,7 @@ function totals() {
   const subtotal = entries.some(({ product }) => product.price == null) ? null : entries.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
   const applied = [...offers, welcomeOffer].find(offer => offer.code && offer.code === coupon && totalQuantity() >= offer.minimum && (!offer.firstOrder || !read('order-ids', []).length));
   const savings = subtotal == null ? null : applied ? Math.round(subtotal * applied.percent) / 100 : 0;
-  const qualifyingSpend = subtotal == null ? null : Math.round((subtotal - savings) * 100);
-  const shipping = qualifyingSpend != null && qualifyingSpend > shop.freeShipping * 100 ? 0 : shop.shippingFee;
+  const shipping = subtotal == null ? shop.shippingFee : shippingFeePaise(Math.round(subtotal * 100)) / 100;
   return { subtotal, savings, shipping, total: subtotal == null || shipping == null ? null : subtotal - savings + shipping, applied };
 }
 function summary() {
@@ -310,11 +309,11 @@ function openDialog(title, html, drawer = false, preserve = false) {
 }
 function renderCart(preserve = false) {
   const entries = cartEntries();
-  const { subtotal, savings } = totals();
-  const remaining = subtotal == null ? null : Math.max(0, shop.freeShipping * 100 + 1 - Math.round((subtotal - savings) * 100)) / 100;
+  const { subtotal } = totals();
+  const remaining = subtotal == null ? null : Math.max(0, shop.freeShipping * 100 - Math.round(subtotal * 100)) / 100;
   const upsell = products.find(item => !cart[item.id]);
   const rows = entries.map(({ product, quantity }) => '<div class="cart-row">' + img(product.gallery[0], product.name, false, '62px') + '<div><strong>' + link(product.name, 'product', { id: product.id }) + '</strong><br>' + stepper(quantity, product.id) + '</div><div><strong>' + price(product.price == null ? null : product.price * quantity) + '</strong><br>' + button('Remove', 'remove', 'data-id="' + product.id + '"', '') + '</div></div>').join('');
-  const progress = '<div class="notice">' + (remaining == null ? 'Free shipping above ' + price(shop.freeShipping) : remaining ? 'Add ' + price(remaining) + ' more for free delivery.' : 'Your cart qualifies for free delivery.') + '<progress aria-label="Free shipping progress" max="' + (shop.freeShipping + .01) + '" value="' + (remaining == null ? 0 : shop.freeShipping + .01 - remaining) + '"></progress></div>';
+  const progress = '<div class="notice">' + (remaining == null ? 'Free shipping from ' + price(shop.freeShipping) : remaining ? 'Add ' + price(remaining) + ' more for free delivery.' : 'Your cart qualifies for free delivery.') + '<progress aria-label="Free shipping progress" max="' + shop.freeShipping + '" value="' + (remaining == null ? 0 : shop.freeShipping - remaining) + '"></progress></div>';
   openDialog('Your Cart', entries.length ? '<div class="stack">' + progress + '<div>' + rows + '</div><form data-form="coupon" class="inline-form"><label>Coupon code<input name="code" value="' + escape(coupon) + '" required></label><button class="btn alt">Apply</button></form><p class="form-result" role="status"></p>' +
     (upsell ? '<div class="notice"><strong>Complete your routine</strong><div class="offer-line">' + link(upsell.name, 'product', { id: upsell.id }) + button('Add', 'add', 'data-id="' + upsell.id + '"', 'btn alt') + '</div></div>' : '') +
     summary() + link('Continue to Checkout', 'checkout', {}, 'btn') + '</div>' : '<p>Your cart is empty.</p><p>' + link('Explore the shop', 'shop', {}, 'btn') + '</p>', true, preserve);
@@ -378,7 +377,7 @@ const contentPages = {
   faq: ['Frequently Asked Questions', '', '<div class="accordions">' + faq() + '</div>'],
   privacy: ['Privacy', 'Draft policy · Pending store launch', '<p>The demo saves cart, wishlist, demo orders, addresses and form submissions in your browser. Clear this site’s browser storage to remove them. Checkout verification stays in your current browser session.</p>'],
   terms: ['Terms & Conditions', 'Draft policy · Pending store launch', '<p>Product sizes and full ingredient lists are being finalised. Demo orders are for testing checkout.</p>'],
-  shipping: ['Shipping', 'Draft policy · Pending store launch', '<p>Shipping is ' + price(shop.shippingFee) + ' on orders up to ' + price(shop.freeShipping) + ' and free above that after discounts. Use the product page to preview the pincode checker.</p>'],
+  shipping: ['Shipping', 'Draft policy · Pending store launch', '<p>Shipping is ' + price(shop.shippingFee) + ' on orders below ' + price(shop.freeShipping) + '. Delivery is free from ' + price(shop.freeShipping) + ' before discounts. Use the product page to preview the pincode checker.</p>'],
   returns: ['Return & Refund', 'Draft policy · Pending store launch', '<p>The returns window, eligibility and refund process will be confirmed before live orders open.</p>' + link('Contact Us', 'contact')],
   offers: ['Offers', 'Coupons and bundle savings', offerLines()],
   contact: ['Contact Us', 'Get in touch with Anurag Shrivastava', '<div class="stack"><a href="tel:+91' + shop.phone + '">+91 ' + shop.phone + '</a><a href="mailto:' + shop.email + '">' + shop.email + '</a><a href="https://wa.me/91' + shop.phone + '">Chat on WhatsApp</a></div><form class="form-grid" data-form="contact">' + field('Name', 'name', 'autocomplete="name"') + field('Email', 'email', 'type="email" autocomplete="email"') + '<label>Message<textarea name="message" rows="4" required></textarea></label><button class="btn">Save demo message</button></form><p class="form-result" role="status"></p>'],
