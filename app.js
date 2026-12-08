@@ -328,6 +328,36 @@ const personal = key => read(key, {})[accountPhone()] || [];
 function savePersonal(key, values) {
   save(key, { ...read(key, {}), [accountPhone()]: values });
 }
+const orderNotificationsEnabled = Boolean($('#order-notification input[name="form-name"]'));
+const pendingOrderSubmissions = new WeakMap();
+
+async function sendOrderNotification(order) {
+  const { address, items, payment, totals } = order;
+  const body = new URLSearchParams({
+    'form-name': 'herbamons-orders',
+    'bot-field': '',
+    order_id: order.id,
+    customer_name: address.name,
+    phone: accountPhone(),
+    email: order.email,
+    delivery_address: [address.street, address.city, address.state, address.pincode].join(', '),
+    items: items.map(item => item.name + ' (' + item.sku + ') ? ' + item.quantity + ' at ' + price(item.unitPrice)).join('\n'),
+    subtotal: price(totals.subtotal),
+    discount: price(totals.savings),
+    coupon: totals.applied?.code || '',
+    delivery_fee: price(totals.shipping),
+    total: price(totals.total),
+    payment_status: payment.method === 'razorpay' ? 'Razorpay test payment verified' : 'Cash on delivery requested ? unpaid',
+    payment_reference: payment.paymentId || ''
+  });
+  const response = await fetch('./', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body
+  });
+  if (!response.ok) throw new Error('Order submission failed');
+}
+
 function checkout() {
   main.innerHTML = pageBanner('Checkout', 'Preview checkout for your herbal care order.');
   if (!cartEntries().length) {
@@ -339,9 +369,9 @@ function checkout() {
     (!accountPhone() ? '<h2>Verify your mobile</h2>' + loginForm() :
       '<p>Demo mobile verified · ' + escape(accountPhone()) + '</p><form class="form-grid" data-form="order"><h2>Delivery address</h2>' +
       (addresses.length ? '<label>Use a saved address<select data-address>' + options([['', 'Enter a different address'], ...addresses.map((address, i) => [String(i), address.street + ', ' + address.city])]) + '</select></label>' : '') +
-      addressFields() + '<label><span><input type="checkbox" name="remember"> Save this address in this browser</span></label><h2>Payment</h2>' +
-      '<label><span><input type="radio" name="payment" value="cod" checked> Cash on Delivery demo</span></label><label><span><input type="radio" name="payment" value="razorpay" disabled> Razorpay test payment</span></label>' +
-      '<p class="notice">Razorpay test mode uses test payment details. Demo orders are saved in this browser.</p><button class="btn">Continue</button></form><p class="form-result" role="status"></p>') +
+      addressFields() + (orderNotificationsEnabled ? field('Email', 'email', 'type="email" autocomplete="email"') : '') + '<label><span><input type="checkbox" name="remember"> Save this address in this browser</span></label><h2>Payment</h2>' +
+      '<label><span><input type="radio" name="payment" value="cod" checked> Cash on Delivery' + (orderNotificationsEnabled ? ' request' : ' demo') + '</span></label><label><span><input type="radio" name="payment" value="razorpay" disabled> Razorpay test payment</span></label>' +
+      '<p class="notice">' + (orderNotificationsEnabled ? 'Your contact, delivery and order details will be sent to Herbamons for follow-up. Razorpay uses test payments.' : 'Razorpay test mode uses test payment details. Demo orders are saved in this browser.') + '</p><button class="btn">Continue</button></form><p class="form-result" role="status"></p>') +
     '</div><aside class="order-box stack"><h3>Order Summary</h3>' + cartEntries().map(({ product, quantity }) => '<div class="summary-line"><span>' + escape(product.name) + '</span><span>× ' + quantity + '</span></div>').join('') + summary() + '</aside></section>';
   const razorpay = main.querySelector('input[value="razorpay"]');
   if (razorpay) enableRazorpay(razorpay);
@@ -367,7 +397,7 @@ function account() {
 function confirmation() {
   const order = personal('orders').find(record => record.id === query.get('id'));
   main.innerHTML = pageBanner(order ? 'Order Confirmation' : 'Order Details') + '<section class="wrap section"><div class="prose stack">' +
-    (order ? '<h2>Thank you for trying checkout</h2><p>Demo order <strong>' + escape(order.id) + '</strong> was saved on this browser.</p><p>' + escape(order.status) + '</p>' + link('Track Order', 'track', { id: order.id }, 'btn alt') : '<p>This demo order is unavailable in your current session.</p>' + link('My Account', 'account', {}, 'btn alt')) +
+    (order ? '<h2>Thank you</h2><p>Order <strong>' + escape(order.id) + '</strong> was ' + (order.submitted ? 'submitted to Herbamons' : 'saved on this browser') + '.</p><p>' + escape(order.status) + '</p>' + link('Track Order', 'track', { id: order.id }, 'btn alt') : '<p>This demo order is unavailable in your current session.</p>' + link('My Account', 'account', {}, 'btn alt')) +
     '</div></section>';
 }
 const contentPages = {
@@ -375,7 +405,7 @@ const contentPages = {
   electro: ['What is Electro Homeopathy?', 'Our signature herbal soap range', '<p>Electro Homeopathy is the name of our Medicated Herbal Soap range. The cleansing bar includes neem, aloe vera and turmeric.</p><p>Use the bar for everyday cleansing. For concerns about a skin condition, speak with a qualified healthcare professional.</p>' + link('Explore Medicated Herbal Soap', 'product', { id: 'medicated' }, 'btn')],
   ingredients: ['Ingredients Glossary', 'Meet the botanicals in our soaps', ingredientTiles(ingredients)],
   faq: ['Frequently Asked Questions', '', '<div class="accordions">' + faq() + '</div>'],
-  privacy: ['Privacy', 'Draft policy · Pending store launch', '<p>The demo saves cart, wishlist, demo orders, addresses and form submissions in your browser. Clear this site’s browser storage to remove them. Checkout verification stays in your current browser session.</p>'],
+  privacy: ['Privacy', 'Draft policy · Pending store launch', '<p>The demo saves cart, wishlist, demo orders, addresses and form submissions in your browser. Clear this site’s browser storage to remove them. Checkout verification stays in your current browser session. When order submission is available, Netlify processes your contact, delivery and order details so Herbamons can follow up.</p>'],
   terms: ['Terms & Conditions', 'Draft policy · Pending store launch', '<p>Product sizes and full ingredient lists are being finalised. Demo orders are for testing checkout.</p>'],
   shipping: ['Shipping', 'Draft policy · Pending store launch', '<p>Shipping is ' + price(shop.shippingFee) + ' on orders below ' + price(shop.freeShipping) + '. Delivery is free from ' + price(shop.freeShipping) + ' before discounts. Use the product page to preview the pincode checker.</p>'],
   returns: ['Return & Refund', 'Draft policy · Pending store launch', '<p>The returns window, eligibility and refund process will be confirmed before live orders open.</p>' + link('Contact Us', 'contact')],
@@ -562,28 +592,44 @@ document.addEventListener('submit', async event => {
     if (!accountPhone() || !cartEntries().length) return;
     const submit = form.querySelector('button[type="submit"], button:not([type])');
     if (submit.disabled) return;
-    const snapshot = totals();
-    const items = cartEntries().map(({ product, quantity }) => ({ sku: product.id, name: product.name, unitPrice: product.price, quantity }));
-    let payment = { method: 'cod', status: 'demo' };
-    if (data.payment === 'razorpay') {
-      submit.disabled = true;
-      result(form, 'Opening Razorpay test checkout...');
-      try {
-        const verified = await payWithRazorpay(items.map(({ sku, quantity }) => ({ sku, quantity })), snapshot.applied?.code || '', snapshot.total);
-        payment = { method: 'razorpay', status: 'test-verified', ...verified };
-      } catch (error) {
-        result(form, error.message);
-        return;
-      } finally {
-        submit.disabled = false;
+    submit.disabled = true;
+    let order = pendingOrderSubmissions.get(form);
+    try {
+      if (!order) {
+        const snapshot = totals();
+        const items = cartEntries().map(({ product, quantity }) => ({ sku: product.id, name: product.name, unitPrice: product.price, quantity }));
+        let payment = { method: 'cod', status: 'demo' };
+        if (data.payment === 'razorpay') {
+          result(form, 'Opening Razorpay test checkout...');
+          const verified = await payWithRazorpay(items.map(({ sku, quantity }) => ({ sku, quantity })), snapshot.applied?.code || '', snapshot.total);
+          payment = { method: 'razorpay', status: 'test-verified', ...verified };
+        }
+        order = {
+          id: 'HM-' + crypto.randomUUID().slice(0, 8).toUpperCase(), placedAt: new Date().toISOString(),
+          address: addressData(data), email: data.email, items, payment, totals: snapshot,
+          status: payment.method === 'razorpay' ? 'Razorpay test payment verified' : 'Demo order received'
+        };
       }
+      if (orderNotificationsEnabled) {
+        if (order.payment.method === 'razorpay') pendingOrderSubmissions.set(form, order);
+        result(form, 'Sending order details to Herbamons...');
+        try {
+          await sendOrderNotification(order);
+        } catch {
+          result(form, 'Herbamons could not receive the order details. Please try submitting again.');
+          return;
+        }
+        pendingOrderSubmissions.delete(form);
+        order.submitted = true;
+        if (order.payment.method === 'cod') order.status = 'Cash on delivery request submitted';
+      }
+    } catch (error) {
+      result(form, error.message);
+      return;
+    } finally {
+      submit.disabled = false;
     }
-    const address = addressData(data);
-    const order = {
-      id: 'HM-' + crypto.randomUUID().slice(0, 8).toUpperCase(), placedAt: new Date().toISOString(),
-      address, items, payment, totals: snapshot, status: payment.method === 'razorpay' ? 'Razorpay test payment verified' : 'Demo order received'
-    };
-    if (data.remember) addAddress(address);
+    if (data.remember) addAddress(order.address);
     savePersonal('orders', [order, ...personal('orders')]);
     save('order-ids', [order.id, ...read('order-ids', [])]);
     cart = {};

@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en-IN">
 <head>
 <meta charset="utf-8">
@@ -26,5 +26,21 @@
 <a class="whatsapp" href="https://wa.me/919974869800" aria-label="Chat on WhatsApp"></a>
 <dialog id="overlay"></dialog>
 <div id="toast" role="status"></div>
+<form id="order-notification" name="herbamons-orders" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+  <input name="bot-field">
+  <input name="order_id">
+  <input name="customer_name">
+  <input name="phone">
+  <input name="email" type="email">
+  <input name="delivery_address">
+  <textarea name="items"></textarea>
+  <input name="subtotal">
+  <input name="discount">
+  <input name="coupon">
+  <input name="delivery_fee">
+  <input name="total">
+  <input name="payment_status">
+  <input name="payment_reference">
+</form>
 </body>
 </html>
