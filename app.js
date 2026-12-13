@@ -135,6 +135,15 @@ function renderHero(index) {
     control.setAttribute('aria-pressed', i === bannerIndex);
   });
 }
+const handmadeSteps = [
+  ['Choose the botanicals', 'Neem, aloe vera and turmeric are part of our Medicated Herbal Soap blend.', 'leaf'],
+  ['Pour by hand', 'We pour and shape the soap in small batches.', 'drop'],
+  ['Let the bars cure', 'The bars rest before they are ready to be packed.', 'sun'],
+  ['Pack with care', 'We prepare individual bars for everyday use and pack sets for gifting.', 'gift']
+];
+const handmadeTiles = () => '<div class="tiles">' + handmadeSteps.map(([title, description, symbol]) =>
+  '<article class="tile">' + round(symbol) + '<h3>' + title + '</h3><p>' + description + '</p></article>').join('') + '</div>';
+
 function home() {
   const shortcuts = [
     ['Bestsellers', 'spark', { badge: 'Bestseller' }], ['New Launch', 'sun', { badge: 'New' }],
@@ -143,7 +152,6 @@ function home() {
     ['Gift Box', 'gift', { category: 'Combos & Gift Sets' }]
   ];
   const trust = [['Natural Ingredients', 'leaf'], ['Gentle on Skin', 'drop'], ['Eco Friendly', 'sprout'], ['Hand Crafted', 'flower'], ['Free Shipping From ' + price(shop.freeShipping), 'truck'], ['COD Option', 'bag'], ['Returns Information', 'check']];
-  const process = [['Choose the ingredients', 'Botanicals selected for everyday care.', 'leaf'], ['Pour by hand', 'Small batches are poured and shaped by hand.', 'drop'], ['Let the bars cure', 'The bars rest before they are ready to pack.', 'sun'], ['Pack with care', 'Each batch is packed for its next home.', 'gift']];
   main.innerHTML = '<section class="hero" aria-label="Featured collections"><div class="hero-copy" id="hero-copy"></div><div class="hero-media" id="hero-media"></div><div class="hero-controls">' +
     button('‹', 'slide-prev', 'aria-label="Previous slide"') + banners.map((_, index) => button('<span class="dot"></span>', 'slide', 'data-index="' + index + '" aria-label="Show slide ' + (index + 1) + '"', '')).join('') +
     button('›', 'slide-next', 'aria-label="Next slide"') + '</div></section>' +
@@ -153,9 +161,8 @@ function home() {
     concerns.map(item => '<a class="tile concern" href="' + escape(url('shop', { concern: item.label })) + '">' + round(item.icon) + '<h3>' + escape(item.name) + '</h3><strong>' + item.tip + '</strong></a>').join('') + '</div></div></section>' +
     '<section class="section wrap">' + sectionHead('Ingredient Spotlight') + ingredientTiles(ingredients) + '</section>' +
     '<div class="trust wrap">' + trust.map(([label, symbol]) => '<span>' + icon(symbol) + label + '</span>').join('') + '</div>' +
-    '<section class="section wrap">' + sectionHead('Handmade, the Herbamons Way', '', link('Our Story', 'story', {}, 'btn alt')) + '<div class="tiles">' +
-    process.map(([title, description, symbol]) => '<article class="tile">' + round(symbol) + '<h3>' + title + '</h3><p>' + description + '</p></article>').join('') +
-    '</div></section><section class="section sage"><div class="wrap">' + rail('Combos & Gift Sets', products.filter(product => product.category === 'Combos & Gift Sets').map(productCard), 'combos') + '</div></section>' +
+    '<section class="section wrap">' + sectionHead('Handmade, the Herbamons Way', '', link('Our Story', 'story', {}, 'btn alt')) + handmadeTiles() +
+    '</section><section class="section sage"><div class="wrap">' + rail('Combos & Gift Sets', products.filter(product => product.category === 'Combos & Gift Sets').map(productCard), 'combos') + '</div></section>' +
     '<section class="section wrap">' + rail('Customer Reviews', reviewsCards(sampleReviews), 'home-reviews', 'Sample reviews for layout preview.') + '</section>' +
     '<section class="section sage"><div class="wrap">' + sectionHead('Skin-care Guides', '', link('Read the Blog', 'blog', {}, 'btn alt')) + guideTiles() + '</div></section>' +
     '<section class="section wrap">' + sectionHead('From Instagram') + '<div class="placeholder">Instagram feed placeholder</div></section>' + newsletter;
@@ -417,7 +424,15 @@ function confirmation() {
     '</div></section>';
 }
 const contentPages = {
-  story: ['Our Story', 'Pure by Nature, Made with Care', '<p>Founder Anurag Shrivastava started Herbamons with an everyday idea: herbal soap can be simple, handmade and thoughtfully packed.</p><p>We select botanicals, pour each batch by hand, let the bars cure and pack them with care in India.</p>'],
+  story: ['Our Story', 'Pure by Nature, Made with Care', [
+    '<h2>How Herbamons began</h2>',
+    '<p>Founder Anurag Shrivastava started Herbamons with a simple idea. The soap you reach for every day can be handmade, made with botanicals and thoughtfully packed. That idea guides what we make in India, from a single bar for your soap dish to a gift box for someone you care about.</p>',
+    '<h2>What goes into our bars</h2>',
+    '<p>Our Medicated Herbal Soap brings together neem leaf, aloe vera and turmeric in a bar made for everyday cleansing. Our Handmade Organic Soap is part of the Natural Care range and offers another choice for your daily wash.</p>',
+    '<p>' + link('Explore our ingredients', 'ingredients') + '</p>',
+    '<h2>Care in the everyday</h2>',
+    '<p>Our focus is on botanical ingredients, gentle cleansing and the care that goes into making and packing each batch by hand. You can start with a single bar, keep a few on hand with a duo or trio, or choose a gift box.</p>'
+  ].join('')],
   electro: ['What is Electro Homeopathy?', 'Our signature herbal soap range', '<p>Electro Homeopathy is the name of our Medicated Herbal Soap range. The cleansing bar includes neem, aloe vera and turmeric.</p><p>Use the bar for everyday cleansing. For concerns about a skin condition, speak with a qualified healthcare professional.</p>' + link('Explore Medicated Herbal Soap', 'product', { id: 'medicated' }, 'btn')],
   ingredients: ['Ingredients Glossary', 'Meet the botanicals in our soaps', ingredientTiles(ingredients)],
   faq: ['Frequently Asked Questions', '', '<div class="accordions">' + faq() + '</div>'],
@@ -439,6 +454,15 @@ function content() {
   main.innerHTML = pageBanner(title, description) + '<section class="wrap section">' +
     (page === 'story' ? '<div class="story-layout"><article class="prose">' + html + '</article>' + img('logo', 'Herbamons handmade natural care logo') + '</div>' :
       '<article class="' + (page === 'ingredients' ? '' : 'prose') + '">' + html + '</article>') + '</section>';
+  if (page === 'story') {
+    main.insertAdjacentHTML('beforeend', '<section class="section sage"><div class="wrap">' +
+      sectionHead('Handmade, the Herbamons Way', 'From choosing the botanicals to packing the finished bars.') +
+      handmadeTiles() + '</div></section><section class="section wrap">' +
+      sectionHead('Find a bar for your routine') +
+      '<div class="product-actions">' + link('Shop soaps', 'shop', { category: 'Soaps' }, 'btn') +
+      link('Explore gift sets', 'shop', { category: 'Combos & Gift Sets' }, 'btn alt') +
+      '</div></section>');
+  }
 }
 function updateSearch() {
   const value = $('#search').value.trim();
