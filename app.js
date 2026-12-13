@@ -425,13 +425,18 @@ function confirmation() {
 }
 const contentPages = {
   story: ['Our Story', 'Pure by Nature, Made with Care', [
-    '<h2>How Herbamons began</h2>',
-    '<p>Founder Anurag Shrivastava started Herbamons with a simple idea. The soap you reach for every day can be handmade, made with botanicals and thoughtfully packed. That idea guides what we make in India, from a single bar for your soap dish to a gift box for someone you care about.</p>',
-    '<h2>What goes into our bars</h2>',
-    '<p>Our Medicated Herbal Soap brings together neem leaf, aloe vera and turmeric in a bar made for everyday cleansing. Our Handmade Organic Soap is part of the Natural Care range and offers another choice for your daily wash.</p>',
-    '<p>' + link('Explore our ingredients', 'ingredients') + '</p>',
-    '<h2>Care in the everyday</h2>',
-    '<p>Our focus is on botanical ingredients, gentle cleansing and the care that goes into making and packing each batch by hand. You can start with a single bar, keep a few on hand with a duo or trio, or choose a gift box.</p>'
+    '<h2>It began with Anurag’s own skin concerns</h2>',
+    '<p>Before Herbamons became a brand, its founder, Anurag Shrivastava, was dealing with skin concerns of his own. Skincare was already part of his day. The difficult part was figuring out what belonged in that routine when his skin was giving him trouble. That personal experience is where the story of Herbamons begins.</p>',
+    '<p>His father, a doctor, took time to understand what Anurag was experiencing. Once he had a clearer picture of his son’s concerns, he put together a skincare kit for him to use at home. He made it with one person in mind. There was no plan to sell it or turn it into a range of products.</p>',
+    '<h2>A kit made for one person</h2>',
+    '<p>The first kit was a personal response to something Anurag was dealing with every day. His father began by listening and trying to understand his skin concerns before deciding what to put together. For Anurag, that attention was the part of the experience worth carrying forward. It gave him a starting point for thinking about how a skincare product fits into someone’s actual routine.</p>',
+    '<h2>Why Anurag decided to share it</h2>',
+    '<p>Over time, Anurag realised that other people were facing similar skincare difficulties. He recognised the questions that come with them: which products to reach for, what to look for in the ingredients, and how to keep a daily routine manageable. Until then, the kit his father had made had been for his personal use. Seeing that others were working through similar concerns gave him a reason to make it available beyond his home.</p>',
+    '<p>That decision became Herbamons. Anurag took an idea that began in his family and made it available to people looking for everyday skincare. The original kit had a specific purpose for him. The products available today give customers options for their own routines, from a single soap bar to a set they can share or give away.</p>',
+    '<h2>What we make today</h2>',
+    '<p>Herbamons makes herbal soaps by hand in India. Our Medicated Herbal Soap brings together neem, aloe vera and turmeric in an everyday cleansing bar. The Natural Care range includes our Handmade Organic Soap. We pour the bars in small batches, give them time to cure, and pack them as individual soaps, bundles and gift sets.</p>',
+    '<p>When Anurag describes how Herbamons started, he starts with his father taking the time to understand what he was going through. That experience still shapes the choices we make, from the ingredients we list to the care we take in packing a bar someone will use every day.</p>',
+    '<p>' + link('Explore our ingredients', 'ingredients') + '</p>'
   ].join('')],
   electro: ['What is Electro Homeopathy?', 'Our signature herbal soap range', '<p>Electro Homeopathy is the name of our Medicated Herbal Soap range. The cleansing bar includes neem, aloe vera and turmeric.</p><p>Use the bar for everyday cleansing. For concerns about a skin condition, speak with a qualified healthcare professional.</p>' + link('Explore Medicated Herbal Soap', 'product', { id: 'medicated' }, 'btn')],
   ingredients: ['Ingredients Glossary', 'Meet the botanicals in our soaps', ingredientTiles(ingredients)],
