@@ -1,12 +1,16 @@
-﻿const endpoint = '/.netlify/functions/razorpay';
+const endpoint = '/.netlify/functions/razorpay';
 
-export async function enableRazorpay(option) {
+export async function razorpayMode() {
   try {
     const response = await fetch(endpoint);
-    if (response.ok && (await response.json()).enabled && option.isConnected) option.disabled = false;
+    if (response.ok) {
+      const status = await response.json();
+      if (status.enabled && ['test', 'live'].includes(status.mode)) return status.mode;
+    }
   } catch {
-    // Keep the demo payment choice when the server function is unavailable.
+    // The payment controls remain unavailable if the server is unreachable.
   }
+  return null;
 }
 
 async function call(data) {
@@ -15,9 +19,9 @@ async function call(data) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data)
   });
-  if (!(response.headers.get('content-type') || '').includes('application/json')) throw new Error('Razorpay test checkout is unavailable.');
+  if (!(response.headers.get('content-type') || '').includes('application/json')) throw new Error('Razorpay checkout is unavailable.');
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Razorpay test checkout is unavailable.');
+  if (!response.ok) throw new Error(result.error || 'Razorpay checkout is unavailable.');
   return result;
 }
 
@@ -37,10 +41,18 @@ function loadCheckout() {
   return checkoutScript;
 }
 
-export async function payWithRazorpay(items, coupon, total) {
+let pendingVerification;
+async function verifyPayment() {
+  const verified = await call(pendingVerification);
+  pendingVerification = null;
+  return verified;
+}
+
+export async function payWithRazorpay(items, coupon, total, delivery, mode) {
+  if (pendingVerification) return verifyPayment();
   await loadCheckout();
-  const order = await call({ action: 'create', items, coupon });
-  if (order.amount !== Math.round(total * 100) || order.currency !== 'INR') throw new Error('The test total changed. Refresh checkout and try again.');
+  const order = await call({ action: 'create', items, coupon, delivery });
+  if (order.amount !== Math.round(total * 100) || order.currency !== 'INR' || order.mode !== mode) throw new Error('The order total changed. Refresh checkout and try again.');
   return new Promise((resolve, reject) => {
     const checkout = new window.Razorpay({
       key: order.key,
@@ -48,14 +60,18 @@ export async function payWithRazorpay(items, coupon, total) {
       amount: order.amount,
       currency: order.currency,
       name: 'Herbamons',
-      description: 'Test payment',
-      modal: { ondismiss: () => reject(new Error('Test payment cancelled.')) },
-      handler: result => call({
-        action: 'verify',
-        orderId: order.orderId,
-        paymentId: result.razorpay_payment_id,
-        signature: result.razorpay_signature
-      }).then(resolve, reject)
+      description: mode === 'live' ? 'Herbamons order' : 'Test payment',
+      prefill: { name: delivery.name, email: delivery.email, contact: '+91' + delivery.phone },
+      modal: { ondismiss: () => reject(new Error('Payment cancelled.')) },
+      handler: result => {
+        pendingVerification = {
+          action: 'verify',
+          orderId: order.orderId,
+          paymentId: result.razorpay_payment_id,
+          signature: result.razorpay_signature
+        };
+        verifyPayment().then(resolve, error => reject(new Error(error.message + ' Press Continue to retry verification for ' + order.orderId + '.')));
+      }
     });
     checkout.open();
   });

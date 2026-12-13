@@ -8,11 +8,11 @@ The checkout is a browser-local demo. Use a 10-digit Indian mobile number and co
 
 For live orders, connect a server-owned catalogue, OTP provider, delivery/pincode service, Razorpay order creation and webhook verification, and email/WhatsApp providers. Keep payment credentials server-side and validate totals and coupon eligibility on the server. The saved demo order shape uses SKUs, item quantities, unit prices and payment status for future integration.
 
-## Razorpay test checkout
+## Razorpay payments
 
-The Netlify configuration builds the storefront and serves the Razorpay function at `/.netlify/functions/razorpay`. In Netlify, set `RAZORPAY_KEY_ID` to a Herbamons test-mode key ID and `RAZORPAY_KEY_SECRET` to its matching secret, scoped to Functions. Redeploy after configuring them. Use Razorpay test payment details during checkout.
+The dedicated payment page is available at `?page=payment` on the Netlify deployment. Configure `RAZORPAY_KEY_ID` and the matching `RAZORPAY_KEY_SECRET` in the Netlify Production Functions environment and redeploy. The key ID selects test or live mode. Keep the secret in Netlify. Enable automatic capture in Razorpay before using live mode.
 
-The function recalculates the cart in paise and checks the payment signature and captured status against Razorpay. Checkout continues to save preview orders locally. Live credentials do not enable this test flow. Before enabling real charges, configure durable order fulfilment, authenticated accounts and verified webhooks.
+The function recalculates the amount in paise, stores the cart and delivery details on the Razorpay order, and verifies the signature and captured status before confirming payment in the browser. Use captured Razorpay orders for fulfilment and reconciliation even if a browser closes before it can confirm. A live customer may use eligible cart promotions other than the first-order coupon, which requires server-side customer history.
 
 ## Order email notifications
 

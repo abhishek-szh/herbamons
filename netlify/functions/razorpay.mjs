@@ -4,7 +4,8 @@ import { offers, products, shippingFeePaise, welcomeOffer } from '../../data.js'
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const credentials = () => {
   const { RAZORPAY_KEY_ID: id, RAZORPAY_KEY_SECRET: secret } = process.env;
-  return id?.startsWith('rzp_test_') && secret ? { id, secret } : null;
+  const mode = /^rzp_(test|live)_[a-zA-Z0-9]+$/.exec(id ?? '')?.[1];
+  return mode && secret ? { id, secret, mode } : null;
 };
 
 export function amountFor(items, coupon) {
@@ -29,9 +30,9 @@ export function amountFor(items, coupon) {
 
 export default async function handler(request) {
   const keys = credentials();
-  if (request.method === 'GET') return json({ enabled: Boolean(keys) });
+  if (request.method === 'GET') return json({ enabled: Boolean(keys), mode: keys?.mode ?? null });
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
-  if (!keys) return json({ error: 'Razorpay test checkout is unavailable.' }, 503);
+  if (!keys) return json({ error: 'Razorpay checkout is unavailable.' }, 503);
   if (request.headers.get('origin') !== new URL(request.url).origin) return json({ error: 'Invalid origin.' }, 403);
   if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSON required.' }, 415);
 
@@ -53,10 +54,26 @@ export default async function handler(request) {
   try { data = await request.json(); } catch { return json({ error: 'Invalid request.' }, 400); }
   try {
     if (data?.action === 'create') {
+      if (keys.mode === 'live' && data.coupon === welcomeOffer.code) {
+        return json({ error: 'The first-order coupon is unavailable for online payments. Remove it from your cart to continue.' }, 400);
+      }
       const amount = amountFor(data.items, data.coupon);
       if (!amount) return json({ error: 'Invalid cart or coupon.' }, 400);
-      const order = await api('orders', { amount, currency: 'INR', receipt: 'HM-' + randomUUID() });
-      return json({ key: keys.id, orderId: order.id, amount: order.amount, currency: order.currency });
+      const fields = { name: 100, phone: 10, email: 254, street: 250, city: 100, state: 100, pincode: 6 };
+      const delivery = Object.fromEntries(Object.keys(fields).map(key => [key, typeof data.delivery?.[key] === 'string' ? data.delivery[key].trim() : '']));
+      if (Object.entries(fields).some(([key, max]) => !delivery[key] || delivery[key].length > max) ||
+        !/^[6-9][0-9]{9}$/.test(delivery.phone) || !/^[1-9][0-9]{5}$/.test(delivery.pincode) ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(delivery.email)) {
+        return json({ error: 'Enter valid contact and delivery details.' }, 400);
+      }
+      const receipt = 'HM-' + randomUUID();
+      const notes = {
+        ...delivery,
+        items: data.items.map(({ sku, quantity }) => sku + ' x ' + quantity).join(', '),
+        coupon: data.coupon || 'None'
+      };
+      const order = await api('orders', { amount, currency: 'INR', receipt, notes });
+      return json({ key: keys.id, orderId: order.id, amount: order.amount, currency: order.currency, mode: keys.mode });
     }
     if (data?.action === 'verify') {
       const { orderId, paymentId, signature } = data;
@@ -68,12 +85,12 @@ export default async function handler(request) {
       const [order, payment] = await Promise.all([api('orders/' + orderId), api('payments/' + paymentId)]);
       if (!order.receipt?.startsWith('HM-') || payment.order_id !== order.id || payment.amount !== order.amount ||
         payment.currency !== 'INR' || payment.status !== 'captured') {
-        return json({ error: 'Test payment is not confirmed. Check its status in Razorpay before retrying.' }, 409);
+        return json({ error: 'Payment is not confirmed yet. Check its status before paying again.' }, 409);
       }
-      return json({ paymentId: payment.id, orderId: order.id });
+      return json({ paymentId: payment.id, orderId: order.id, receipt: order.receipt, mode: keys.mode });
     }
     return json({ error: 'Unknown action.' }, 400);
   } catch {
-    return json({ error: 'Razorpay test service could not complete the request.' }, 502);
+    return json({ error: 'Razorpay could not complete the request.' }, 502);
   }
 }
