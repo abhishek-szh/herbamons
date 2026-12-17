@@ -1,4 +1,4 @@
-import { shop, shippingFeePaise, offers, welcomeOffer, banners, ingredients, concerns, products, sampleReviews, guides } from './data.js';
+import { normalizeContact, shop, shippingFeePaise, offers, welcomeOffer, banners, ingredients, concerns, products, sampleReviews, guides } from './data.js';
 import { razorpayMode, payWithRazorpay } from './razorpay.js';
 
 const $ = selector => document.querySelector(selector);
@@ -329,38 +329,6 @@ function renderCart(preserve = false) {
 const knownPincodes = { 110001: ['New Delhi', 'Delhi'], 221001: ['Varanasi', 'Uttar Pradesh'], 380001: ['Ahmedabad', 'Gujarat'], 400001: ['Mumbai', 'Maharashtra'], 560001: ['Bengaluru', 'Karnataka'], 700001: ['Kolkata', 'West Bengal'] };
 const field = (label, name, attrs = '') => '<label>' + label + '<input name="' + name + '" ' + attrs + ' required></label>';
 const contactField = () => field('Email or mobile number', 'contact', 'autocomplete="username" maxlength="254"');
-let checkoutVerification;
-const otpEndpoint = '/.netlify/functions/checkout-otp';
-const otpStatus = () => fetch(otpEndpoint).then(response => response.json()).catch(() => ({ enabled: false }));
-async function checkoutOtp(body) {
-  const response = await fetch(otpEndpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Verification is currently unavailable.');
-  return data;
-}
-function buttonElementForNewCode() {
-  const control = document.createElement('button');
-  control.type = 'button';
-  control.className = 'btn alt';
-  control.dataset.resendCode = '';
-  control.textContent = 'Resend code or change contact';
-  control.addEventListener('click', () => {
-    const form = control.form;
-    const code = form.elements.code;
-    code.value = '';
-    code.disabled = true;
-    code.parentElement.parentElement.hidden = true;
-    form.elements.contact.readOnly = false;
-    form.querySelector('button[type="submit"]').textContent = 'Send code';
-    form.elements.contact.focus();
-    control.remove();
-  });
-  return control;
-}
 const addressFields = () => field('Full name', 'name', 'autocomplete="name"') + field('Street address', 'street', 'autocomplete="street-address"') + field('Pincode', 'pincode', 'inputmode="numeric" autocomplete="postal-code" pattern="[1-9][0-9]{5}" maxlength="6"') + field('City', 'city', 'autocomplete="address-level2"') + field('State', 'state', 'autocomplete="address-level1"');
 const accountPhone = () => sessionStorage.getItem('herbamons-checkout-phone');
 const personal = key => read(key, {})[accountPhone()] || [];
@@ -412,11 +380,8 @@ function checkout() {
   }
   const addresses = personal('addresses');
   main.innerHTML += '<section class="section wrap checkout-layout"><div class="prose stack">' +
-    '<form class="form-grid" data-form="checkout-otp"><h2>Verify your contact</h2>' +
+    '<form class="form-grid" data-form="order"><h2>Contact details</h2>' +
       contactField() +
-      '<div data-code-field hidden>' + field('Verification code', 'code', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" disabled') + '</div>' +
-      '<button class="btn" type="submit" disabled>Send code</button></form><p class="form-result" role="status">Checking verification availability...</p>' +
-    '<form class="form-grid" data-form="order" style="display:none">' +
       '<h2>Delivery address</h2>' +
       (addresses.length ? '<label>Use a saved address<select data-address>' + options([['', 'Enter a different address'], ...addresses.map((address, i) => [String(i), address.street + ', ' + address.city])]) + '</select></label>' : '') +
       addressFields() + '<label><span><input type="checkbox" name="remember"> Save this address in this browser</span></label><h2>Payment</h2>' +
@@ -426,16 +391,6 @@ function checkout() {
       '<button class="btn" type="submit" disabled>Continue</button></form><p class="form-result" role="status"></p>' +
     '</div><aside class="order-box stack"><h3>Order Summary</h3>' + cartEntries().map(({ product, quantity }) => '<div class="summary-line"><span>' + escape(product.name) + '</span><span>× ' + quantity + '</span></div>').join('') + summary() + '</aside></section>';
   const form = main.querySelector('[data-form="order"]');
-  const verifyForm = main.querySelector('[data-form="checkout-otp"]');
-  checkoutVerification = undefined;
-  otpStatus().then(({ enabled }) => {
-    if (!verifyForm.isConnected) return;
-    verifyForm.querySelector('button').disabled = !enabled;
-    result(verifyForm, enabled ? '' : 'Verification is currently unavailable. Contact Herbamons to place an order.');
-    if (!enabled) verifyForm.nextElementSibling.append(' ', Object.assign(document.createElement('a'), {
-      href: 'https://wa.me/91' + shop.phone, textContent: 'Contact Herbamons on WhatsApp'
-    }));
-  });
   razorpayMode().then(mode => {
     if (!form.isConnected) return;
     const online = form.querySelector('input[value="razorpay"]');
@@ -494,7 +449,7 @@ const contentPages = {
   electro: ['What is Electro Homeopathy?', 'Our signature herbal soap range', '<p>Electro Homeopathy is the name of our Medicated Herbal Soap range. The cleansing bar includes neem, aloe vera and turmeric.</p><p>Use the bar for everyday cleansing. For concerns about a skin condition, speak with a qualified healthcare professional.</p>' + link('Explore Medicated Herbal Soap', 'product', { id: 'medicated' }, 'btn')],
   ingredients: ['Ingredients Glossary', 'Meet the botanicals in our soaps', ingredientTiles(ingredients)],
   faq: ['Frequently Asked Questions', '', '<div class="accordions">' + faq() + '</div>'],
-  privacy: ['Privacy', 'Draft policy · Pending store launch', '<p>The demo saves cart, wishlist, demo orders, addresses and form submissions in your browser. Clear this site’s browser storage to remove them. Checkout uses your email and phone as contact details. Order history on this device uses the current browser session. When order submission is available, Netlify processes your contact, delivery and order details so Herbamons can follow up.</p>'],
+  privacy: ['Privacy', 'Draft policy · Pending store launch', '<p>The demo saves cart, wishlist, demo orders, addresses and form submissions in your browser. Clear this site’s browser storage to remove them. Checkout uses the email or mobile number you provide to contact you about your order. Order history on this device uses the current browser session. When order submission is available, Netlify processes your contact, delivery and order details so Herbamons can follow up.</p>'],
   terms: ['Terms & Conditions', 'Draft policy · Pending store launch', '<p>Product sizes and full ingredient lists are being finalised. Cash on delivery requests are subject to confirmation.</p>'],
   shipping: ['Shipping', 'Draft policy · Pending store launch', '<p>Shipping is ' + price(shop.shippingFee) + ' on orders below ' + price(shop.freeShipping) + '. Delivery is free from ' + price(shop.freeShipping) + ' before discounts. Use the product page to preview the pincode checker.</p>'],
   returns: ['Return & Refund', 'Draft policy · Pending store launch', '<p>The returns window, eligibility and refund process will be confirmed before live orders open.</p>' + link('Contact Us', 'contact')],
@@ -672,39 +627,8 @@ document.addEventListener('submit', async event => {
     result($('[data-form="coupon"]'), 'Coupon applied.');
   }
   if (action === 'address') { addAddress(addressData(data)); account(); showToast('Address saved'); }
-  if (action === 'checkout-otp') {
-    const submit = form.querySelector('button[type="submit"]');
-    if (submit.disabled) return;
-    const codeInput = form.elements.code;
-    submit.disabled = true;
-    try {
-      if (codeInput.disabled) {
-        await checkoutOtp({ action: 'send', contact: data.contact });
-        form.elements.contact.readOnly = true;
-        codeInput.disabled = false;
-        codeInput.parentElement.parentElement.hidden = false;
-        form.append(buttonElementForNewCode());
-        submit.textContent = 'Verify code';
-        codeInput.focus();
-        result(form, 'Code sent. Enter it to continue.');
-      } else {
-        const verified = await checkoutOtp({ action: 'verify', contact: data.contact, code: data.code });
-        checkoutVerification = { token: verified.token, contact: verified.contact };
-        $('[data-form="order"]').style.removeProperty('display');
-        submit.textContent = 'Verified';
-        form.querySelector('[data-resend-code]').remove();
-        codeInput.parentElement.parentElement.hidden = true;
-        codeInput.disabled = true;
-        result(form, 'Contact verified.');
-        return;
-      }
-    } catch (error) {
-      result(form, error.message);
-    }
-    submit.disabled = false;
-  }
   if (action === 'order') {
-    if (!cartEntries().length || !checkoutVerification) return;
+    if (!cartEntries().length) return;
     const online = form.querySelector('input[value="razorpay"]');
     if (!(data.payment === 'cod' && orderNotificationsEnabled) && !(data.payment === 'razorpay' && !online.disabled)) {
       return result(form, 'Choose an available payment method.');
@@ -715,18 +639,17 @@ document.addEventListener('submit', async event => {
     let order = pendingOrderSubmissions.get(form);
     try {
       if (!order) {
-        const verifiedContact = checkoutVerification.contact;
-        const contact = verifiedContact.includes('@') ? { email: verifiedContact } : { phone: verifiedContact };
+        const contact = normalizeContact(data.contact);
+        if (!contact) return result(form, 'Enter a valid email address or Indian mobile number.');
         const snapshot = totals();
         const items = cartEntries().map(({ product, quantity }) => ({ sku: product.id, name: product.name, unitPrice: product.price, quantity }));
         let payment = { method: 'cod', status: 'unpaid' };
         if (data.payment === 'razorpay') {
           result(form, 'Opening Razorpay checkout?');
           const verified = await payWithRazorpay(items.map(({ sku, quantity }) => ({ sku, quantity })), snapshot.applied?.code || '', snapshot.total,
-            { ...addressData(data), ...contact }, 'live', checkoutVerification);
+            { ...addressData(data), ...contact }, 'live');
           payment = { method: 'razorpay', status: verified.mode === 'live' ? 'captured' : 'test-verified', ...verified };
         }
-        if (data.payment === 'cod') await checkoutOtp({ action: 'check', ...checkoutVerification });
         order = {
           id: payment.receipt?.toUpperCase() || 'HM-' + crypto.randomUUID().slice(0, 8).toUpperCase(), placedAt: new Date().toISOString(),
           address: addressData(data), ...contact, items, payment, totals: snapshot,
@@ -764,7 +687,10 @@ document.addEventListener('submit', async event => {
     location.href = url('confirmation', { id: order.id });
   }
   if (action === 'track') {
-    const order = (read('orders', {})[data.contact.trim().toLowerCase().replace(/^\+91(?=[6-9]\d{9}$)/, '')] || []).find(item => item.id === data.id.trim().toUpperCase());
+    const contact = normalizeContact(data.contact);
+    if (!contact) return result(form, 'Enter a valid email address or Indian mobile number.');
+    const key = contact.email || contact.phone.replace(/^\+91/, '');
+    const order = (read('orders', {})[key] || []).find(item => item.id === data.id.trim().toUpperCase());
     result(form, order ? order.status : 'No matching order in this browser.');
   }
   if (action === 'review') {

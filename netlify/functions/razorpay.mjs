@@ -1,6 +1,5 @@
-import { verifiedContact } from '../auth.mjs';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
-import { offers, products, shippingFeePaise, welcomeOffer } from '../../data.js';
+import { normalizeContact, offers, products, shippingFeePaise, welcomeOffer } from '../../data.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 const credentials = () => {
@@ -60,8 +59,8 @@ export default async function handler(request) {
       }
       const amount = amountFor(data.items, data.coupon);
       if (!amount) return json({ error: 'Invalid cart or coupon.' }, 400);
-      const contact = await verifiedContact(data.token, data.contact);
-      if (!contact) return json({ error: 'Verify your email or mobile number before paying.' }, 401);
+      const contact = normalizeContact(data.delivery?.email || data.delivery?.phone);
+      if (!contact) return json({ error: 'Enter a valid email address or Indian mobile number.' }, 400);
       const fields = { name: 100, street: 250, city: 100, state: 100, pincode: 6 };
       const delivery = Object.fromEntries(Object.keys(fields).map(key => [key, typeof data.delivery?.[key] === 'string' ? data.delivery[key].trim() : '']));
       if (Object.entries(fields).some(([key, max]) => !delivery[key] || delivery[key].length > max) ||

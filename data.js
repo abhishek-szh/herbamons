@@ -59,3 +59,11 @@ export const guides = [
   { id: 'meet-ingredients', title: 'Meet neem, turmeric and aloe', excerpt: 'Get to know the botanicals in our signature bar.', icon: 'sprout', body: 'Neem leaf, turmeric root and aloe vera are botanicals in our Medicated Herbal Soap. Check the full ingredient list before trying a new product, particularly if you know you react to specific ingredients.' },
   { id: 'gifting', title: 'A small guide to thoughtful gifting', excerpt: 'Pick a small gesture for someone you care about.', icon: 'gift', body: 'A soap duo is an easy everyday gift, and the boxed set is ready for a special occasion. If you know someone’s ingredient preferences, check the product details before choosing.' }
 ];
+
+export function normalizeContact(input) {
+  if (typeof input !== 'string') return null;
+  const value = input.trim();
+  if (value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return { email: value.toLowerCase() };
+  const phone = value.replace(/[\s()-]/g, '').replace(/^\+91/, '');
+  return /^[6-9][0-9]{9}$/.test(phone) ? { phone: '+91' + phone } : null;
+}

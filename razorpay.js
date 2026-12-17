@@ -48,10 +48,10 @@ async function verifyPayment() {
   return verified;
 }
 
-export async function payWithRazorpay(items, coupon, total, delivery, mode, verification) {
+export async function payWithRazorpay(items, coupon, total, delivery, mode) {
   if (pendingVerification) return verifyPayment();
   await loadCheckout();
-  const order = await call({ action: 'create', items, coupon, delivery, ...verification });
+  const order = await call({ action: 'create', items, coupon, delivery });
   if (order.amount !== Math.round(total * 100) || order.currency !== 'INR' || order.mode !== mode) throw new Error('The order total changed. Refresh checkout and try again.');
   return new Promise((resolve, reject) => {
     const checkout = new window.Razorpay({
