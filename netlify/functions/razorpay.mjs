@@ -1,3 +1,4 @@
+import { verifiedContact } from '../auth.mjs';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { offers, products, shippingFeePaise, welcomeOffer } from '../../data.js';
 
@@ -59,16 +60,18 @@ export default async function handler(request) {
       }
       const amount = amountFor(data.items, data.coupon);
       if (!amount) return json({ error: 'Invalid cart or coupon.' }, 400);
-      const fields = { name: 100, phone: 10, email: 254, street: 250, city: 100, state: 100, pincode: 6 };
+      const contact = await verifiedContact(data.token, data.contact);
+      if (!contact) return json({ error: 'Verify your email or mobile number before paying.' }, 401);
+      const fields = { name: 100, street: 250, city: 100, state: 100, pincode: 6 };
       const delivery = Object.fromEntries(Object.keys(fields).map(key => [key, typeof data.delivery?.[key] === 'string' ? data.delivery[key].trim() : '']));
       if (Object.entries(fields).some(([key, max]) => !delivery[key] || delivery[key].length > max) ||
-        !/^[6-9][0-9]{9}$/.test(delivery.phone) || !/^[1-9][0-9]{5}$/.test(delivery.pincode) ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(delivery.email)) {
-        return json({ error: 'Enter valid contact and delivery details.' }, 400);
+        !/^[1-9][0-9]{5}$/.test(delivery.pincode)) {
+        return json({ error: 'Enter valid delivery details.' }, 400);
       }
       const receipt = 'HM-' + randomUUID();
       const notes = {
         ...delivery,
+        ...contact,
         items: data.items.map(({ sku, quantity }) => sku + ' x ' + quantity).join(', '),
         coupon: data.coupon || 'None'
       };

@@ -15,3 +15,9 @@ The function recalculates the amount in paise, stores the cart and delivery deta
 ## Order email notifications
 
 Enable form detection under Forms in Netlify and redeploy. In Forms > Submission notifications, add an email notification for the `herbamons-orders` form and set the recipient to `anuragshirvasta489@gmail.com`. Checkout submits contact, delivery, item, total and payment-status details to Netlify; it never submits card or bank details.
+
+## Checkout verification
+
+Set `SUPABASE_URL` and `SUPABASE_ANON_KEY` (the project's publishable or legacy anon key) in the Netlify Production Functions environment. In Supabase Auth, enable email and phone sign-in, configure production SMTP and an SMS provider, and include `{{ .Token }}` in both the email confirmation and magic-link templates so new and returning customers receive a code. Set the Auth site URL to the storefront, then redeploy. Keep provider secrets in their hosting dashboards.
+
+Checkout accepts one contact. The Razorpay function verifies the Supabase session and matches the chosen contact before creating a payment order. Netlify form submissions are order requests. The form endpoint itself is public, so a form submission is insufficient proof of payment or contact verification.

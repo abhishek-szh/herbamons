@@ -328,8 +328,39 @@ function renderCart(preserve = false) {
 
 const knownPincodes = { 110001: ['New Delhi', 'Delhi'], 221001: ['Varanasi', 'Uttar Pradesh'], 380001: ['Ahmedabad', 'Gujarat'], 400001: ['Mumbai', 'Maharashtra'], 560001: ['Bengaluru', 'Karnataka'], 700001: ['Kolkata', 'West Bengal'] };
 const field = (label, name, attrs = '') => '<label>' + label + '<input name="' + name + '" ' + attrs + ' required></label>';
-const mobileField = (value = '') => field('Mobile number', 'phone',
-  'type="tel" autocomplete="tel-national" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" value="' + escape(value) + '"');
+const contactField = () => field('Email or mobile number', 'contact', 'autocomplete="username" maxlength="254"');
+let checkoutVerification;
+const otpEndpoint = '/.netlify/functions/checkout-otp';
+const otpStatus = () => fetch(otpEndpoint).then(response => response.json()).catch(() => ({ enabled: false }));
+async function checkoutOtp(body) {
+  const response = await fetch(otpEndpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || 'Verification is currently unavailable.');
+  return data;
+}
+function buttonElementForNewCode() {
+  const control = document.createElement('button');
+  control.type = 'button';
+  control.className = 'btn alt';
+  control.dataset.resendCode = '';
+  control.textContent = 'Resend code or change contact';
+  control.addEventListener('click', () => {
+    const form = control.form;
+    const code = form.elements.code;
+    code.value = '';
+    code.disabled = true;
+    code.parentElement.parentElement.hidden = true;
+    form.elements.contact.readOnly = false;
+    form.querySelector('button[type="submit"]').textContent = 'Send code';
+    form.elements.contact.focus();
+    control.remove();
+  });
+  return control;
+}
 const addressFields = () => field('Full name', 'name', 'autocomplete="name"') + field('Street address', 'street', 'autocomplete="street-address"') + field('Pincode', 'pincode', 'inputmode="numeric" autocomplete="postal-code" pattern="[1-9][0-9]{5}" maxlength="6"') + field('City', 'city', 'autocomplete="address-level2"') + field('State', 'state', 'autocomplete="address-level1"');
 const accountPhone = () => sessionStorage.getItem('herbamons-checkout-phone');
 const personal = key => read(key, {})[accountPhone()] || [];
@@ -346,8 +377,8 @@ async function sendOrderNotification(order) {
     'bot-field': '',
     order_id: order.id,
     customer_name: address.name,
-    phone: order.phone,
-    email: order.email,
+    phone: order.phone || '',
+    email: order.email || '',
     delivery_address: [address.street, address.city, address.state, address.pincode].join(', '),
     items: items.map(item => item.name + ' (' + item.sku + ') ? ' + item.quantity + ' at ' + price(item.unitPrice)).join('\n'),
     subtotal: price(totals.subtotal),
@@ -381,8 +412,11 @@ function checkout() {
   }
   const addresses = personal('addresses');
   main.innerHTML += '<section class="section wrap checkout-layout"><div class="prose stack">' +
-    '<form class="form-grid" data-form="order"><h2>Contact details</h2>' +
-      mobileField(accountPhone()) + field('Email', 'email', 'type="email" autocomplete="email" maxlength="254"') +
+    '<form class="form-grid" data-form="checkout-otp"><h2>Verify your contact</h2>' +
+      contactField() +
+      '<div data-code-field hidden>' + field('Verification code', 'code', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" disabled') + '</div>' +
+      '<button class="btn" type="submit" disabled>Send code</button></form><p class="form-result" role="status">Checking verification availability...</p>' +
+    '<form class="form-grid" data-form="order" style="display:none">' +
       '<h2>Delivery address</h2>' +
       (addresses.length ? '<label>Use a saved address<select data-address>' + options([['', 'Enter a different address'], ...addresses.map((address, i) => [String(i), address.street + ', ' + address.city])]) + '</select></label>' : '') +
       addressFields() + '<label><span><input type="checkbox" name="remember"> Save this address in this browser</span></label><h2>Payment</h2>' +
@@ -392,6 +426,16 @@ function checkout() {
       '<button class="btn" type="submit" disabled>Continue</button></form><p class="form-result" role="status"></p>' +
     '</div><aside class="order-box stack"><h3>Order Summary</h3>' + cartEntries().map(({ product, quantity }) => '<div class="summary-line"><span>' + escape(product.name) + '</span><span>× ' + quantity + '</span></div>').join('') + summary() + '</aside></section>';
   const form = main.querySelector('[data-form="order"]');
+  const verifyForm = main.querySelector('[data-form="checkout-otp"]');
+  checkoutVerification = undefined;
+  otpStatus().then(({ enabled }) => {
+    if (!verifyForm.isConnected) return;
+    verifyForm.querySelector('button').disabled = !enabled;
+    result(verifyForm, enabled ? '' : 'Verification is currently unavailable. Contact Herbamons to place an order.');
+    if (!enabled) verifyForm.nextElementSibling.append(' ', Object.assign(document.createElement('a'), {
+      href: 'https://wa.me/91' + shop.phone, textContent: 'Contact Herbamons on WhatsApp'
+    }));
+  });
   razorpayMode().then(mode => {
     if (!form.isConnected) return;
     const online = form.querySelector('input[value="razorpay"]');
@@ -456,7 +500,7 @@ const contentPages = {
   returns: ['Return & Refund', 'Draft policy · Pending store launch', '<p>The returns window, eligibility and refund process will be confirmed before live orders open.</p>' + link('Contact Us', 'contact')],
   offers: ['Offers', 'Coupons and bundle savings', offerLines()],
   contact: ['Contact Us', 'Get in touch with Anurag Shrivastava', '<div class="stack"><a href="tel:+91' + shop.phone + '">+91 ' + shop.phone + '</a><a href="mailto:' + shop.email + '">' + shop.email + '</a><a href="https://wa.me/91' + shop.phone + '">Chat on WhatsApp</a></div><form class="form-grid" data-form="contact">' + field('Name', 'name', 'autocomplete="name"') + field('Email', 'email', 'type="email" autocomplete="email"') + '<label>Message<textarea name="message" rows="4" required></textarea></label><button class="btn">Save demo message</button></form><p class="form-result" role="status"></p>'],
-  track: ['Track Order', 'Look up an order saved in this browser', '<form class="form-grid" data-form="track"><label>Order number<input name="id" required value="' + escape(query.get('id') || '') + '"></label>' + field('Mobile number', 'phone', 'inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10"') + '<button class="btn">Track order</button></form><p class="form-result" role="status"></p>']
+  track: ['Track Order', 'Look up an order saved in this browser', '<form class="form-grid" data-form="track"><label>Order number<input name="id" required value="' + escape(query.get('id') || '') + '"></label>' + contactField() + '<button class="btn">Track order</button></form><p class="form-result" role="status"></p>']
 };
 function content() {
   if (page === 'blog') {
@@ -628,8 +672,39 @@ document.addEventListener('submit', async event => {
     result($('[data-form="coupon"]'), 'Coupon applied.');
   }
   if (action === 'address') { addAddress(addressData(data)); account(); showToast('Address saved'); }
+  if (action === 'checkout-otp') {
+    const submit = form.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    const codeInput = form.elements.code;
+    submit.disabled = true;
+    try {
+      if (codeInput.disabled) {
+        await checkoutOtp({ action: 'send', contact: data.contact });
+        form.elements.contact.readOnly = true;
+        codeInput.disabled = false;
+        codeInput.parentElement.parentElement.hidden = false;
+        form.append(buttonElementForNewCode());
+        submit.textContent = 'Verify code';
+        codeInput.focus();
+        result(form, 'Code sent. Enter it to continue.');
+      } else {
+        const verified = await checkoutOtp({ action: 'verify', contact: data.contact, code: data.code });
+        checkoutVerification = { token: verified.token, contact: verified.contact };
+        $('[data-form="order"]').style.removeProperty('display');
+        submit.textContent = 'Verified';
+        form.querySelector('[data-resend-code]').remove();
+        codeInput.parentElement.parentElement.hidden = true;
+        codeInput.disabled = true;
+        result(form, 'Contact verified.');
+        return;
+      }
+    } catch (error) {
+      result(form, error.message);
+    }
+    submit.disabled = false;
+  }
   if (action === 'order') {
-    if (!cartEntries().length) return;
+    if (!cartEntries().length || !checkoutVerification) return;
     const online = form.querySelector('input[value="razorpay"]');
     if (!(data.payment === 'cod' && orderNotificationsEnabled) && !(data.payment === 'razorpay' && !online.disabled)) {
       return result(form, 'Choose an available payment method.');
@@ -640,18 +715,21 @@ document.addEventListener('submit', async event => {
     let order = pendingOrderSubmissions.get(form);
     try {
       if (!order) {
+        const verifiedContact = checkoutVerification.contact;
+        const contact = verifiedContact.includes('@') ? { email: verifiedContact } : { phone: verifiedContact };
         const snapshot = totals();
         const items = cartEntries().map(({ product, quantity }) => ({ sku: product.id, name: product.name, unitPrice: product.price, quantity }));
         let payment = { method: 'cod', status: 'unpaid' };
         if (data.payment === 'razorpay') {
           result(form, 'Opening Razorpay checkout?');
           const verified = await payWithRazorpay(items.map(({ sku, quantity }) => ({ sku, quantity })), snapshot.applied?.code || '', snapshot.total,
-            { ...addressData(data), email: data.email, phone: data.phone }, 'live');
+            { ...addressData(data), ...contact }, 'live', checkoutVerification);
           payment = { method: 'razorpay', status: verified.mode === 'live' ? 'captured' : 'test-verified', ...verified };
         }
+        if (data.payment === 'cod') await checkoutOtp({ action: 'check', ...checkoutVerification });
         order = {
           id: payment.receipt?.toUpperCase() || 'HM-' + crypto.randomUUID().slice(0, 8).toUpperCase(), placedAt: new Date().toISOString(),
-          address: addressData(data), email: data.email, phone: data.phone, items, payment, totals: snapshot,
+          address: addressData(data), ...contact, items, payment, totals: snapshot,
           status: payment.status === 'captured' ? 'Payment received' : 'Cash on delivery requested'
         };
       }
@@ -674,7 +752,7 @@ document.addEventListener('submit', async event => {
     } finally {
       submit.disabled = false;
     }
-    sessionStorage.setItem('herbamons-checkout-phone', order.phone);
+    sessionStorage.setItem('herbamons-checkout-phone', order.email || order.phone.replace(/^\+91/, ''));
     if (data.remember) addAddress(order.address);
     savePersonal('orders', [order, ...personal('orders')]);
     save('order-ids', [order.id, ...read('order-ids', [])]);
@@ -686,7 +764,7 @@ document.addEventListener('submit', async event => {
     location.href = url('confirmation', { id: order.id });
   }
   if (action === 'track') {
-    const order = (read('orders', {})[data.phone] || []).find(item => item.id === data.id.trim().toUpperCase());
+    const order = (read('orders', {})[data.contact.trim().toLowerCase().replace(/^\+91(?=[6-9]\d{9}$)/, '')] || []).find(item => item.id === data.id.trim().toUpperCase());
     result(form, order ? order.status : 'No matching order in this browser.');
   }
   if (action === 'review') {

@@ -48,10 +48,10 @@ async function verifyPayment() {
   return verified;
 }
 
-export async function payWithRazorpay(items, coupon, total, delivery, mode) {
+export async function payWithRazorpay(items, coupon, total, delivery, mode, verification) {
   if (pendingVerification) return verifyPayment();
   await loadCheckout();
-  const order = await call({ action: 'create', items, coupon, delivery });
+  const order = await call({ action: 'create', items, coupon, delivery, ...verification });
   if (order.amount !== Math.round(total * 100) || order.currency !== 'INR' || order.mode !== mode) throw new Error('The order total changed. Refresh checkout and try again.');
   return new Promise((resolve, reject) => {
     const checkout = new window.Razorpay({
@@ -61,7 +61,7 @@ export async function payWithRazorpay(items, coupon, total, delivery, mode) {
       currency: order.currency,
       name: 'Herbamons',
       description: mode === 'live' ? 'Herbamons order' : 'Test payment',
-      prefill: { name: delivery.name, email: delivery.email, contact: '+91' + delivery.phone },
+      prefill: { name: delivery.name, email: delivery.email, contact: delivery.phone },
       modal: { ondismiss: () => reject(new Error('Payment cancelled.')) },
       handler: result => {
         pendingVerification = {
