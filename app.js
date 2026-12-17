@@ -326,11 +326,12 @@ function renderCart(preserve = false) {
     summary() + link('Continue to Checkout', 'checkout', {}, 'btn') + '</div>' : '<p>Your cart is empty.</p><p>' + link('Explore the shop', 'shop', {}, 'btn') + '</p>', true, preserve);
 }
 
-const demoPincodes = { 110001: ['New Delhi', 'Delhi'], 221001: ['Varanasi', 'Uttar Pradesh'], 380001: ['Ahmedabad', 'Gujarat'], 400001: ['Mumbai', 'Maharashtra'], 560001: ['Bengaluru', 'Karnataka'], 700001: ['Kolkata', 'West Bengal'] };
+const knownPincodes = { 110001: ['New Delhi', 'Delhi'], 221001: ['Varanasi', 'Uttar Pradesh'], 380001: ['Ahmedabad', 'Gujarat'], 400001: ['Mumbai', 'Maharashtra'], 560001: ['Bengaluru', 'Karnataka'], 700001: ['Kolkata', 'West Bengal'] };
 const field = (label, name, attrs = '') => '<label>' + label + '<input name="' + name + '" ' + attrs + ' required></label>';
-const loginForm = () => '<div class="notice">Demo verification uses code <strong>123456</strong>. No SMS is sent.</div><form class="form-grid" data-form="otp-request">' + field('Mobile number', 'phone', 'inputmode="tel" autocomplete="tel-national" pattern="[6-9][0-9]{9}" maxlength="10"') + '<button class="btn">Request demo code</button></form><p class="form-result" role="status"></p>';
+const mobileField = (value = '') => field('Mobile number', 'phone',
+  'type="tel" autocomplete="tel-national" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" value="' + escape(value) + '"');
 const addressFields = () => field('Full name', 'name', 'autocomplete="name"') + field('Street address', 'street', 'autocomplete="street-address"') + field('Pincode', 'pincode', 'inputmode="numeric" autocomplete="postal-code" pattern="[1-9][0-9]{5}" maxlength="6"') + field('City', 'city', 'autocomplete="address-level2"') + field('State', 'state', 'autocomplete="address-level1"');
-const accountPhone = () => sessionStorage.getItem('herbamons-demo-phone');
+const accountPhone = () => sessionStorage.getItem('herbamons-checkout-phone');
 const personal = key => read(key, {})[accountPhone()] || [];
 function savePersonal(key, values) {
   save(key, { ...read(key, {}), [accountPhone()]: values });
@@ -345,7 +346,7 @@ async function sendOrderNotification(order) {
     'bot-field': '',
     order_id: order.id,
     customer_name: address.name,
-    phone: accountPhone(),
+    phone: order.phone,
     email: order.email,
     delivery_address: [address.street, address.city, address.state, address.pincode].join(', '),
     items: items.map(item => item.name + ' (' + item.sku + ') ? ' + item.quantity + ' at ' + price(item.unitPrice)).join('\n'),
@@ -380,37 +381,45 @@ function checkout() {
   }
   const addresses = personal('addresses');
   main.innerHTML += '<section class="section wrap checkout-layout"><div class="prose stack">' +
-    (!accountPhone() ? '<h2>Verify your mobile</h2>' + loginForm() :
-      '<p>Demo mobile verified · ' + escape(accountPhone()) + '</p><form class="form-grid" data-form="order"><h2>Delivery address</h2>' +
+    '<form class="form-grid" data-form="order"><h2>Contact details</h2>' +
+      mobileField(accountPhone()) + field('Email', 'email', 'type="email" autocomplete="email" maxlength="254"') +
+      '<h2>Delivery address</h2>' +
       (addresses.length ? '<label>Use a saved address<select data-address>' + options([['', 'Enter a different address'], ...addresses.map((address, i) => [String(i), address.street + ', ' + address.city])]) + '</select></label>' : '') +
-      addressFields() + field('Email', 'email', 'type="email" autocomplete="email" maxlength="254"') + '<label><span><input type="checkbox" name="remember"> Save this address in this browser</span></label><h2>Payment</h2>' +
-      '<label><span><input type="radio" name="payment" value="cod" checked> Cash on Delivery' + (orderNotificationsEnabled ? ' request' : ' demo') + '</span></label><label><span><input type="radio" name="payment" value="razorpay" disabled> Pay online with Razorpay</span></label>' +
-      '<p class="notice" data-payment-notice>Checking online payment availability?</p><button class="btn">Continue</button></form><p class="form-result" role="status"></p>') +
+      addressFields() + '<label><span><input type="checkbox" name="remember"> Save this address in this browser</span></label><h2>Payment</h2>' +
+      '<label><span><input type="radio" name="payment" value="cod"' + (orderNotificationsEnabled ? ' checked' : ' disabled') + '> Cash on delivery</span></label>' +
+      '<label><span><input type="radio" name="payment" value="razorpay" disabled> Pay online with Razorpay</span></label>' +
+      '<p class="notice" data-payment-notice role="status">Checking payment availability...</p>' +
+      '<button class="btn" type="submit" disabled>Continue</button></form><p class="form-result" role="status"></p>' +
     '</div><aside class="order-box stack"><h3>Order Summary</h3>' + cartEntries().map(({ product, quantity }) => '<div class="summary-line"><span>' + escape(product.name) + '</span><span>× ' + quantity + '</span></div>').join('') + summary() + '</aside></section>';
-  const razorpay = main.querySelector('input[value="razorpay"]');
-  if (razorpay) {
-    razorpayMode().then(mode => {
-      if (!razorpay.isConnected) return;
-      razorpay.disabled = !mode;
-      razorpay.dataset.mode = mode || '';
-      const notice = mode === 'live' ? 'Online payment uses Razorpay. Your contact and delivery details are stored with your order.' :
-        mode === 'test' ? 'Razorpay is in test mode. Use test payment details.' : 'Online payment is currently unavailable.';
-      $('[data-payment-notice]').textContent = notice + (orderNotificationsEnabled ? ' Order details are sent to Herbamons.' : ' Cash on delivery is a demo.');
-    });
-  }
+  const form = main.querySelector('[data-form="order"]');
+  razorpayMode().then(mode => {
+    if (!form.isConnected) return;
+    const online = form.querySelector('input[value="razorpay"]');
+    const onlineAvailable = mode === 'live';
+    online.disabled = !onlineAvailable;
+    if (onlineAvailable && !orderNotificationsEnabled) online.checked = true;
+    const notice = form.querySelector('[data-payment-notice]');
+    notice.textContent = onlineAvailable ? 'Razorpay handles online payment. Herbamons uses your contact and delivery details to fulfil your order.' :
+      orderNotificationsEnabled ? 'Cash on delivery is available. Online payments are currently unavailable.' :
+        'Online checkout is currently unavailable. Contact Herbamons to place an order.';
+    if (!onlineAvailable && !orderNotificationsEnabled) {
+      notice.append(' ', Object.assign(document.createElement('a'), { href: 'https://wa.me/91' + shop.phone, textContent: 'Contact Herbamons on WhatsApp' }));
+    }
+    form.querySelector('button[type="submit"]').disabled = !onlineAvailable && !orderNotificationsEnabled;
+  });
 }
 function account() {
   const tab = query.get('tab') || 'orders';
   main.innerHTML = pageBanner('My Account');
   if (!accountPhone()) {
-    main.innerHTML += '<section class="wrap section"><div class="prose stack"><h2>Mobile verification</h2>' + loginForm() + '<p>' + link('View your wishlist', 'wishlist') + '</p></div></section>';
+    main.innerHTML += '<section class="wrap section"><div class="prose stack"><h2>Order history</h2><p>Orders placed on this browser will appear here after checkout.</p><p>' + link('View your wishlist', 'wishlist') + '</p></div></section>';
     return;
   }
   const accountLinks = [['My Orders', 'orders'], ['Saved Addresses', 'addresses']];
   if (shop.referralsEnabled) accountLinks.push(['Refer & Earn', 'referrals']);
   if (shop.rewardsEnabled) accountLinks.push(['Reward Points', 'rewards']);
-  const tabs = accountLinks.map(([label, id]) => link(label, 'account', { tab: id }, 'btn alt')).join('') + link('Track Order', 'track', {}, 'btn alt') + link('Wishlist', 'wishlist', {}, 'btn alt') + button('Sign out', 'signout', '', 'btn alt');
-  let content = '<h2>My Orders</h2>' + (personal('orders').length ? personal('orders').map(order => '<p>' + link(order.id, 'confirmation', { id: order.id }) + ' · ' + escape(order.status) + '</p>').join('') : '<p>No demo orders yet.</p>');
+  const tabs = accountLinks.map(([label, id]) => link(label, 'account', { tab: id }, 'btn alt')).join('') + link('Track Order', 'track', {}, 'btn alt') + link('Wishlist', 'wishlist', {}, 'btn alt') + button('Hide order history', 'signout', '', 'btn alt');
+  let content = '<h2>My Orders</h2>' + (personal('orders').length ? personal('orders').map(order => '<p>' + link(order.id, 'confirmation', { id: order.id }) + ' · ' + escape(order.status) + '</p>').join('') : '<p>No orders yet.</p>');
   if (tab === 'addresses') content = '<h2>Saved Addresses</h2>' + personal('addresses').map((address, i) => '<p>' + escape([address.street, address.city, address.state, address.pincode].join(', ')) + ' ' + button('Remove', 'address-remove', 'data-index="' + i + '"', 'btn alt') + '</p>').join('') +
     '<form data-form="address" class="form-grid">' + addressFields() + '<button class="btn">Save address</button></form><p class="form-result" role="status"></p>';
   if (tab === 'referrals' && shop.referralsEnabled) content = '<h2>Refer &amp; Earn</h2><p>Give ₹[X] and get ₹[X]. Referral details coming soon.</p>';
@@ -420,7 +429,7 @@ function account() {
 function confirmation() {
   const order = personal('orders').find(record => record.id === query.get('id'));
   main.innerHTML = pageBanner(order ? 'Order Confirmation' : 'Order Details') + '<section class="wrap section"><div class="prose stack">' +
-    (order ? '<h2>Thank you</h2><p>Order <strong>' + escape(order.id) + '</strong> was ' + (order.payment?.status === 'captured' || order.submitted ? 'submitted to Herbamons' : 'saved on this browser') + '.</p><p>' + escape(order.status) + '</p>' + link('Track Order', 'track', { id: order.id }, 'btn alt') : '<p>This demo order is unavailable in your current session.</p>' + link('My Account', 'account', {}, 'btn alt')) +
+    (order ? '<h2>Thank you</h2><p>Order <strong>' + escape(order.id) + '</strong> was ' + (order.payment?.status === 'captured' || order.submitted ? 'submitted to Herbamons' : 'saved on this browser') + '.</p><p>' + escape(order.status) + '</p>' + link('Track Order', 'track', { id: order.id }, 'btn alt') : '<p>This order is unavailable in your current session.</p>' + link('My Account', 'account', {}, 'btn alt')) +
     '</div></section>';
 }
 const contentPages = {
@@ -441,13 +450,13 @@ const contentPages = {
   electro: ['What is Electro Homeopathy?', 'Our signature herbal soap range', '<p>Electro Homeopathy is the name of our Medicated Herbal Soap range. The cleansing bar includes neem, aloe vera and turmeric.</p><p>Use the bar for everyday cleansing. For concerns about a skin condition, speak with a qualified healthcare professional.</p>' + link('Explore Medicated Herbal Soap', 'product', { id: 'medicated' }, 'btn')],
   ingredients: ['Ingredients Glossary', 'Meet the botanicals in our soaps', ingredientTiles(ingredients)],
   faq: ['Frequently Asked Questions', '', '<div class="accordions">' + faq() + '</div>'],
-  privacy: ['Privacy', 'Draft policy · Pending store launch', '<p>The demo saves cart, wishlist, demo orders, addresses and form submissions in your browser. Clear this site’s browser storage to remove them. Checkout verification stays in your current browser session. When order submission is available, Netlify processes your contact, delivery and order details so Herbamons can follow up.</p>'],
-  terms: ['Terms & Conditions', 'Draft policy · Pending store launch', '<p>Product sizes and full ingredient lists are being finalised. Demo orders are for testing checkout.</p>'],
+  privacy: ['Privacy', 'Draft policy · Pending store launch', '<p>The demo saves cart, wishlist, demo orders, addresses and form submissions in your browser. Clear this site’s browser storage to remove them. Checkout uses your email and phone as contact details. Order history on this device uses the current browser session. When order submission is available, Netlify processes your contact, delivery and order details so Herbamons can follow up.</p>'],
+  terms: ['Terms & Conditions', 'Draft policy · Pending store launch', '<p>Product sizes and full ingredient lists are being finalised. Cash on delivery requests are subject to confirmation.</p>'],
   shipping: ['Shipping', 'Draft policy · Pending store launch', '<p>Shipping is ' + price(shop.shippingFee) + ' on orders below ' + price(shop.freeShipping) + '. Delivery is free from ' + price(shop.freeShipping) + ' before discounts. Use the product page to preview the pincode checker.</p>'],
   returns: ['Return & Refund', 'Draft policy · Pending store launch', '<p>The returns window, eligibility and refund process will be confirmed before live orders open.</p>' + link('Contact Us', 'contact')],
   offers: ['Offers', 'Coupons and bundle savings', offerLines()],
   contact: ['Contact Us', 'Get in touch with Anurag Shrivastava', '<div class="stack"><a href="tel:+91' + shop.phone + '">+91 ' + shop.phone + '</a><a href="mailto:' + shop.email + '">' + shop.email + '</a><a href="https://wa.me/91' + shop.phone + '">Chat on WhatsApp</a></div><form class="form-grid" data-form="contact">' + field('Name', 'name', 'autocomplete="name"') + field('Email', 'email', 'type="email" autocomplete="email"') + '<label>Message<textarea name="message" rows="4" required></textarea></label><button class="btn">Save demo message</button></form><p class="form-result" role="status"></p>'],
-  track: ['Track Order', 'Look up a demo order made in this browser', '<form class="form-grid" data-form="track"><label>Order number<input name="id" required value="' + escape(query.get('id') || '') + '"></label>' + field('Mobile number', 'phone', 'inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10"') + '<button class="btn">Track order</button></form><p class="form-result" role="status"></p>']
+  track: ['Track Order', 'Look up an order saved in this browser', '<form class="form-grid" data-form="track"><label>Order number<input name="id" required value="' + escape(query.get('id') || '') + '"></label>' + field('Mobile number', 'phone', 'inputmode="tel" pattern="[6-9][0-9]{9}" maxlength="10"') + '<button class="btn">Track order</button></form><p class="form-result" role="status"></p>']
 };
 function content() {
   if (page === 'blog') {
@@ -558,7 +567,7 @@ document.addEventListener('click', async event => {
     event.preventDefault();
     openDialog('Newsletter Signup', newsletter);
   }
-  if (action === 'signout') { sessionStorage.removeItem('herbamons-demo-phone'); account(); }
+  if (action === 'signout') { sessionStorage.removeItem('herbamons-checkout-phone'); account(); }
   if (action === 'address-remove') { savePersonal('addresses', personal('addresses').filter((_, i) => i !== Number(index))); account(); }
   if (action === 'review') openDialog('Write a Review', '<form class="form-grid" data-form="review" data-id="' + id + '">' + field('Display name', 'author', 'maxlength="50"') + '<label>Rating<select name="stars">' + options(['5', '4', '3', '2', '1']) + '</select></label><label>Review<textarea name="text" rows="4" required maxlength="600"></textarea></label><button class="btn">Save preview review</button></form>');
 });
@@ -574,13 +583,12 @@ function addAddress(address) {
   const addresses = personal('addresses');
   if (!addresses.some(item => JSON.stringify(item) === JSON.stringify(address))) savePersonal('addresses', [...addresses, address]);
 }
-let pendingPhone;
 document.addEventListener('change', event => {
   const target = event.target;
   const form = target.form;
   if (!['address', 'order'].includes(form?.dataset.form)) return;
   if (target.name === 'pincode') {
-    const [city, state] = demoPincodes[target.value] || [];
+    const [city, state] = knownPincodes[target.value] || [];
     if (city) { form.elements.city.value = city; form.elements.state.value = state; }
   }
   if (target.matches('[data-address]') && target.value !== '') {
@@ -606,36 +614,26 @@ document.addEventListener('submit', async event => {
     result(form, 'Demo message saved to this browser. Use the email or WhatsApp link to get in touch.');
   }
   if (action === 'pincode') {
-    const available = Boolean(demoPincodes[data.pincode]);
-    const date = new Date(Date.now() + 5 * 86400000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
-    result(form, available ? 'Demo estimate · ' + date + ' · Cash on Delivery available in this preview.' : 'Coverage for this pincode is pending. Live delivery is pending setup.');
+    result(form, 'Contact Herbamons to confirm service and delivery timing for this pincode.');
   }
   if (action === 'coupon') {
     const entered = data.code.trim().toUpperCase();
     const offer = [...offers, welcomeOffer].find(item => item.code === entered);
     if (!offer) return result(form, 'Enter a valid coupon code.');
     if (totalQuantity() < offer.minimum) return result(form, 'Add at least ' + offer.minimum + ' items to use this code.');
-    if (offer.firstOrder && read('order-ids', []).length) return result(form, 'This code is for your first demo order.');
+    if (offer.firstOrder && read('order-ids', []).length) return result(form, 'This code is for your first order.');
     coupon = entered;
     save('coupon', coupon);
     renderCart(true);
     result($('[data-form="coupon"]'), 'Coupon applied.');
   }
-  if (action === 'otp-request') {
-    pendingPhone = data.phone;
-    openDialog('Verify Mobile Number', '<form class="form-grid" data-form="otp-verify"><p>Enter the demo code 123456 for ' + escape(pendingPhone) + '.</p>' + field('Verification code', 'otp', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6"') + '<button class="btn">Verify</button></form><p class="form-result" role="status"></p>');
-  }
-  if (action === 'otp-verify') {
-    if (!pendingPhone || data.otp !== '123456') return result(form, 'Enter the demo code shown above.');
-    sessionStorage.setItem('herbamons-demo-phone', pendingPhone);
-    pendingPhone = null;
-    dialog.close();
-    if (page === 'checkout' || page === 'payment') checkout();
-    else account();
-  }
   if (action === 'address') { addAddress(addressData(data)); account(); showToast('Address saved'); }
   if (action === 'order') {
-    if (!accountPhone() || !cartEntries().length) return;
+    if (!cartEntries().length) return;
+    const online = form.querySelector('input[value="razorpay"]');
+    if (!(data.payment === 'cod' && orderNotificationsEnabled) && !(data.payment === 'razorpay' && !online.disabled)) {
+      return result(form, 'Choose an available payment method.');
+    }
     const submit = form.querySelector('button[type="submit"], button:not([type])');
     if (submit.disabled) return;
     submit.disabled = true;
@@ -644,18 +642,17 @@ document.addEventListener('submit', async event => {
       if (!order) {
         const snapshot = totals();
         const items = cartEntries().map(({ product, quantity }) => ({ sku: product.id, name: product.name, unitPrice: product.price, quantity }));
-        let payment = { method: 'cod', status: 'demo' };
+        let payment = { method: 'cod', status: 'unpaid' };
         if (data.payment === 'razorpay') {
-          const mode = form.querySelector('input[value="razorpay"]').dataset.mode;
           result(form, 'Opening Razorpay checkout?');
           const verified = await payWithRazorpay(items.map(({ sku, quantity }) => ({ sku, quantity })), snapshot.applied?.code || '', snapshot.total,
-            { ...addressData(data), email: data.email, phone: accountPhone() }, mode);
+            { ...addressData(data), email: data.email, phone: data.phone }, 'live');
           payment = { method: 'razorpay', status: verified.mode === 'live' ? 'captured' : 'test-verified', ...verified };
         }
         order = {
           id: payment.receipt?.toUpperCase() || 'HM-' + crypto.randomUUID().slice(0, 8).toUpperCase(), placedAt: new Date().toISOString(),
-          address: addressData(data), email: data.email, items, payment, totals: snapshot,
-          status: payment.status === 'captured' ? 'Payment received' : payment.method === 'razorpay' ? 'Razorpay test payment verified' : 'Demo order received'
+          address: addressData(data), email: data.email, phone: data.phone, items, payment, totals: snapshot,
+          status: payment.status === 'captured' ? 'Payment received' : 'Cash on delivery requested'
         };
       }
       if (orderNotificationsEnabled) {
@@ -677,6 +674,7 @@ document.addEventListener('submit', async event => {
     } finally {
       submit.disabled = false;
     }
+    sessionStorage.setItem('herbamons-checkout-phone', order.phone);
     if (data.remember) addAddress(order.address);
     savePersonal('orders', [order, ...personal('orders')]);
     save('order-ids', [order.id, ...read('order-ids', [])]);
@@ -684,12 +682,12 @@ document.addEventListener('submit', async event => {
     coupon = '';
     save('cart', cart);
     save('coupon', coupon);
-    window.dispatchEvent(new CustomEvent('herbamons:demo-order-confirmed', { detail: { id: order.id, payment: order.payment } }));
+    window.dispatchEvent(new CustomEvent('herbamons:order-confirmed', { detail: { id: order.id, payment: order.payment } }));
     location.href = url('confirmation', { id: order.id });
   }
   if (action === 'track') {
     const order = (read('orders', {})[data.phone] || []).find(item => item.id === data.id.trim().toUpperCase());
-    result(form, order ? order.status : 'No matching demo order in this browser.');
+    result(form, order ? order.status : 'No matching order in this browser.');
   }
   if (action === 'review') {
     const reviews = read('reviews', {});
